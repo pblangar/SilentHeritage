@@ -1,0 +1,46 @@
+name: Build Extended APK (experimental)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-extended-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  android-extended:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install Android build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build zip librsvg2-2 libcairo2 \
+            fonts-liberation-sans-narrow fontconfig
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-36" "build-tools;36.1.0" \
+            "ndk;29.0.14206865" > /dev/null
+
+      - name: Build Extended
+        env:
+          SH_VERSION_NAME: 0.3.0-custom
+          SH_VERSION_CODE: '1'
+        run: |
+          export JAVA_HOME="${JAVA_HOME_17_X64}"
+          export ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/29.0.14206865"
+          android/build_apk.sh --variant=extended
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SilentHeritageExtended-debug
+          path: build/android/SilentHeritageExtended-debug.apk
+          if-no-files-found: error
