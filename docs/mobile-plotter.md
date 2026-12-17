@@ -1,73 +1,96 @@
-# Silent Heritage Mobile V0.1a — Plotter Precision
+# V0.1a.2 — Relative Cursor & Invisible Click
 
-## Using the chart in Android Extended
+## Using Android Extended
 
-Choose a mark, line, circle or ruler in TOOLS, or start plotting a course.
-Touch the map and slide the cross into position. Lift to place **one point**.
-A short tap uses the same offset. A second finger cancels the pending point
-and lets you pan and zoom without losing points you have already placed.
+Open **CHART TOOLS** or **PLOT COURSE**. The first time, a short outline
+shows the **CLICK** area at the lower left. It disappears after 1.8 seconds.
+A small translucent label appears while CLICK is held.
 
-| Tool | First lift | Further lifts |
-| --- | --- | --- |
-| Mark | Place the selected symbol and time | Place another mark |
-| Line | Set the first vertex | Add a vertex, or finish on the last one |
-| Circle | Set the centre | Set the radius, or cancel on the centre |
-| Ruler | Set the origin | Finish the measurement, or cancel on the origin |
-| Plot course | Request the first waypoint | Request the next waypoint |
+- Slide a thumb anywhere outside CLICK to move the cursor. Lift and start
+  another stroke to reach any part of the screen. The cursor stays put.
+- Press CLICK with the other thumb to hold the left mouse button at the
+  cursor. Release it to finish a click or a drag. Either thumb can land first.
+- Aim the cross at the map or the arrow at a panel or command bar button.
+  This also works for controls under the CLICK area, including MAP CONTROLS.
+- To pan or pinch, **start both fingers outside CLICK**. Crossing the corner
+  later is safe. Lift both fingers before starting another gesture.
 
-The cross starts 40 logical pixels above the finger on the 480-row display.
-Starting in the bottom 40 rows of the map puts it to the side towards the
-middle of the screen. The offset direction stays fixed until lift. The
-cross stops at the map edges. Move the panel away to reach points under it.
-Android can reserve touches that start at a side edge for its Back gesture.
-Those taps may arrive only on release, without a live preview.
+| Tool | With the cursor over the map |
+| --- | --- |
+| Pencil | Hold CLICK, move the cursor to draw, then release CLICK. |
+| Line | Click each vertex. Click the last vertex again to finish. |
+| Circle | Click the centre, then the edge. Click the centre again to cancel. |
+| Ruler | Click both endpoints. Click the first endpoint again to cancel. |
+| Mark | Click to place the selected symbol in the selected colour. |
+| Note | Click the location, then use the normal text dialog. |
+| Eraser | Aim at the highlighted drawing and click. |
+| Plot course | Check the preview and click once per waypoint. Existing terrain and depth checks apply. |
 
-## How it works
+## Contact ownership
 
-- `Display::poll` and `GameApp::feed` forward the SDL touch mouse source
-  and system cancellation. `ui::Mouse` remembers if a second finger joined
-  even if it lifted between frames.
-- In `src/game/stations/chart_extended.cpp`, `ChartStation::tools_event`
-  takes a plotting touch before the dialog handles a drag. `aim_at` uses
-  viewport pixels. `draw_tool_overlays` draws the existing cross sprite
-  and previews the shape or measurement without writing to the draft.
-- On release, `ChartStation::click` receives the adjusted pixel. The existing
-  `ChartView::screen_to_world`, `tools_click` and `add_waypoint` handle
-  coordinates, annotations and route checks. The course preview uses the
-  original rubber band and its own depth check. The route setter remains
-  authoritative. The transient cross is never saved.
-- The switch is `Features::chart_tools` plus Android touch mode and a
-  finger press. A mouse, the Classic chart, target selection, pencil,
-  notes and eraser keep their existing gestures. No new dependencies.
+SDL converts the window coordinates to logical pixels. The chart fills the
+logical frame, 480 rows high. The half-open CLICK rectangle is
+`0 <= x < 112`, `384 <= y < 480`. With a 2340 × 1080 drawable using the full
+wide layout, `wide_screen_width` gives 1040 × 480. The corner then covers
+252 × 216 output pixels. Scaling, letterboxing and device insets can change
+this correspondence. The hit test and label share the same logical rectangle.
 
-## Checks before acceptance
+| Starts | Result until release or cancellation |
+| --- | --- |
+| One outside | Move by the change in logical position, 1:1, clamped to the frame. |
+| One inside | Hold CLICK even if that thumb slides outside. |
+| One inside and one outside | Hold and move. Lifting only the moving thumb allows another stroke while CLICK stays down. |
+| Two outside | Freeze the cursor at the second down. Pan about the midpoint and zoom by the distance ratio. The last finger stays idle until lifted. |
+
+`ui::Mouse` assigns each SDL finger ID at contact start. A contact already
+moving the cursor keeps any movement before the second down. Extra contacts
+are ignored during a two-thumb operation. No timer decides between a click
+and a pinch. Android can take over a system gesture near the edge. Start a
+little inward if that happens. The separate floating ORDERS control still
+accepts direct input. Keep it clear of the corner if you have moved it.
+
+`Display::poll` filters SDL touch-generated mouse events in these modes.
+`GameApp` passes the raw contacts to the GUI. `ChartStation` uses the
+existing cursor sprites, live panel bounds, dialog controls, `ChartPointer`
+and `ChartView`. Queued button and motion events retain their order even
+when a stroke arrives between frames. Moving a map stroke onto a panel or
+the bar cancels that stroke and keeps it from grabbing a control.
+
+System cancellation, focus loss and a full input queue cancel the pending
+virtual press. Dialogs and station changes release the touchpad. The chart
+remembers the last cursor position between tools and modes for this session.
+The cursor and contacts are transient. Save formats, simulation, graphics
+assets, dependencies, Classic and the physical mouse controls are unchanged.
+
+## Verification
 
 Build Linux Debug with `-DSH_VARIANT=extended` as in [BUILD.md](../BUILD.md).
-Run `build/extended/tests/sh_tests "[precision]"` for the five gesture tests
-and `ctest --test-dir build/extended -j4 --output-on-failure` for regression
-coverage. Without `SH_DATA`, the tests use synthetic data and skip checks of
-the original content. The gesture tests drive the GUI with the Android
-pointer mode. Physical touch handling still needs a device check.
+Run `build/extended/tests/sh_tests "[precision]"` for the touchpad cases and
+`ctest --test-dir build/extended -j4 --output-on-failure` for regression
+coverage. Without `SH_DATA`, the tests use synthetic data and skip checks
+requiring original content. The SDL dummy driver checks the wide conversion,
+mouse filtering and cancellation. The mission tests exercise the tools,
+panels, routes, gesture ordering, interruption and return to normal input.
 
-Run **Build Extended APK (experimental)** on the development branch in
-GitHub Actions. Use the resulting `SilentHeritageExtended-debug.apk` with
-a personal Silent Hunter 1.31 installation. The workflow generates a debug
-key per build. A package signed by a different key may fail to update an
-existing installation. Back up saves before replacing a test installation.
+Use **Build Extended APK (experimental)** on `feature/mobile-touch-plotter`.
+The workflow uploads `SilentHeritageExtended-debug.apk` and keeps the Android
+version label `0.3.0-custom`. Each build may have a different debug signing key.
+Back up saves before replacing a previous test installation.
 
-1. Try normal and wide layouts. Check that the cross is visible beside the
-   fingertip, including near the top and the command bar. Move slowly,
-   reverse direction and lift. Verify one point at the cross and no trail.
-2. Check each row of the table. Watch the line, radius, range or course
-   preview during adjustment. Verify a route over land is still rejected.
-3. Add a second finger while aiming. Pan and pinch together, then lift in
-   either order. Verify no extra point and no displaced panel. Repeat with
-   Back, switching apps and sliding over a panel or the command bar.
-4. Check ordinary one-finger map scrolling outside the precision tools,
-   the pencil, target selection and undo. Check the original mouse gestures
-   with a hardware mouse.
+### Galaxy S23 acceptance checklist
 
-Instrument controls are separate work. `NavPanel::add_scrub_targets` and
-`place_scrub_targets` already use `ui::DialScrubber` for course and helm.
-The telegraph uses its own click mask and `set_telegraph`. The speed dial
-reads the simulated `motion().speed_tenths`. V0.1a leaves these paths alone.
+1. Try both orientations in landscape with Android gesture navigation.
+   Verify the hint fades, the cross remains visible after lift and repeated
+   strokes reach all four corners without a jump or trail.
+2. Start a pinch just above and just right of CLICK. Cross the corner, pan,
+   then lift in both orders. Verify the cursor stays fixed and the chart
+   gains no mark or waypoint. Repeat starting inside CLICK and verify
+   drawing works in either thumb order without zooming.
+3. Select each tool, colour and symbol. Check the previews, drag the panel
+   by its title and use Undo, Clear and MAP CONTROLS. Verify a note dialog
+   returns to the same cursor position.
+4. Plot a valid route and attempt to cross land. Check for duplicate points.
+   Switch apps during a stroke, use Back and switch stations. Check for
+   stuck presses and verify ordinary one-finger scrolling outside these modes.
+5. Check the feel of the corner, thumb reach and possible conflicts with the
+   Android Back gesture on the physical phone. These require hands-on testing.

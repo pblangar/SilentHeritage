@@ -210,6 +210,9 @@ class Display {
   // it): a touch starting elsewhere presses nothing (`TouchPress`). Without
   // one, the frame.
   void set_touch_reach(std::function<bool(int x, int y)> reach);
+  // While the chart owns raw fingers, suppress SDL's duplicate mouse and
+  // show the click area only on first use and while pressed.
+  void set_touchpad(std::optional<ScreenRect> area, bool pressed);
 
   // Opens the command panel above `area` of the frame shown (the command
   // bar's ORDERS button).

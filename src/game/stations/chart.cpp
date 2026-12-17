@@ -338,6 +338,7 @@ ChartStation::ChartStation(StationEnv& env)
 
 ChartStation::~ChartStation() {
   if (env_.panels == this) {
+    stop_touchpad();
     env_.panels = nullptr;
   }
 }
@@ -455,12 +456,13 @@ void ChartStation::open() {
     }
   }
   env_.panels = this;
+  sync_touchpad();
   --env_.ui.pause;
 }
 
 void ChartStation::close() {
   // chart_station_close (0x20de5) and chart_view_close (0x2a7b2)
-  cancel_aim();
+  stop_touchpad();
   pinch_.reset();
   zoom_box_.free_magnifier(env_.screen());
   panels_.close_panel();
@@ -473,13 +475,15 @@ void ChartStation::close() {
 }
 
 void ChartStation::event(const ui::Event& event) {
-  if (aim_ && ((event.is_key() && event.key == ui::kKeyEsc) || (event.flags & ui::kEventRightUp) != 0)) {
-    cancel_aim();
+  if ((pad_map_press_ || env_.gui.mouse().touchpad_pressed()) &&
+      ((event.is_key() && event.key == ui::kKeyEsc) || (event.flags & ui::kEventRightUp) != 0)) {
+    env_.gui.mouse().interrupt_touch();
     return;
   }
   // chart_station_event (0x20e8f): ESC or a right click ends the plotting.
   if (!zoom_box_.is_open() && panel() == ChartPanel::kPlot &&
       ((event.is_key() && event.key == ui::kKeyEsc) || (event.flags & ui::kEventRightUp) != 0)) {
+    stop_touchpad();
     set_cursor(kDefaultCursor);
     std::swap(click_mode_, saved_click_mode_);
     panels_.request(static_cast<int>(ChartPanel::kMap));
@@ -542,6 +546,7 @@ void ChartStation::update() {
 
 void ChartStation::view_update() {
   // chart_view_update (0x2a875)
+  sync_touchpad();
   panels_.update();
   const int active = panels_.active();
   panels_.switch_panel();
@@ -549,9 +554,8 @@ void ChartStation::view_update() {
     zoom_hold_ = false;
   }
   const bool dragging = panels_.locked();
-  // Moving a plotting finger across the title strip must not grab the panel.
-  const bool held_on_map = !panels_.hovered() && (env_.gui.mouse().buttons() & ui::kButtonLeft) != 0;
-  if (!pinch_ && !aim_ && !(held_on_map && precision_touch())) {
+  // A map drag across the title strip must never grab the panel.
+  if (!pinch_ && !pad_map_press_) {
     panels_.handle_mouse();
   }
   if (dragging && !panels_.locked()) {
@@ -1525,7 +1529,7 @@ void ChartStation::mouse_moved(std::int32_t x, std::int32_t y) {
     // The extended chart's: `update_tool_cursor`.
     set_cursor(kPlotCursor);
   }
-  if (click_mode_ == ChartClickMode::kPlot && !zoom_box_.is_open() && !precision_touch()) {
+  if (click_mode_ == ChartClickMode::kPlot && !zoom_box_.is_open() && !env_.gui.mouse().touchpad_active()) {
     preview_waypoint(x, y);
   }
   if (full_bar()) {
@@ -1935,7 +1939,7 @@ void ChartStation::start_plotting() {
 }
 
 void ChartStation::exit_plotting() {
-  cancel_aim();
+  stop_touchpad();
   // chart_button_exit_plot (0x21c6f)
   panels_.request(static_cast<int>(ChartPanel::kMap));
   if (waypoint_count() == 0) {
@@ -2085,7 +2089,7 @@ void ChartStation::select_target(std::int32_t x, std::int32_t y) {
 // --- The panels ----------------------------------------------------------------
 
 void ChartStation::suspend_panels() {
-  cancel_aim();
+  stop_touchpad();
   suspended_open_ = panels_.is_open();
   panels_.close_panel();
   close_popup();

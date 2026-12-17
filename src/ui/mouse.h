@@ -4,6 +4,7 @@
 // software cursor drawn from CURSORS.SHP with its show / hide counter.
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -132,18 +133,23 @@ class Mouse {
   int pointer_x() const { return pointer_x_; }
   int pointer_y() const { return pointer_y_; }
 
-  // The fingers on a touch screen, in the order they touched (not in the
-  // original: the first one is also the left button). `touch` adds or
-  // moves finger `id`, `lift` removes it.
-  void touch(std::int64_t id, int x, int y);
-  void lift(std::int64_t id);
-  // The left press may already be up by the time the chart sees it. Keep
-  // its source and any interruption (second finger or system cancellation)
-  // until the next press.
-  bool touch_press() const { return touch_press_; }
-  bool touch_interrupted() const { return touch_interrupted_; }
-  void interrupt_touch() { touch_interrupted_ = true; }
+  // In ordinary mode the first finger also arrives as a mouse button.
+  // In touchpad mode only real finger downs can acquire a role. The
+  // navigation list never includes the finger holding the virtual button.
+  void touch(std::int64_t id, int x, int y, bool down = true);
+  void lift(std::int64_t id, bool cancelled = false);
+  void interrupt_touch();
   const std::vector<Touch>& touches() const { return touches_; }
+
+  // A relative touchpad for the extended chart. The click area uses the
+  // same logical pixels as the GUI and the feedback shown by the host.
+  void start_touchpad(int x, int y);
+  void stop_touchpad();
+  bool touchpad_active() const { return pad_.has_value(); }
+  bool touchpad_pressed() const { return pad_ && pad_->click.has_value(); }
+  ClipRect click_area() const { return {0, height_ - 96, 111, height_ - 1}; }
+  std::optional<std::array<Touch, 2>> take_pinch_start();
+
   // Set by the host from the window's state (`kBand` by default).
   void set_edges(PointerEdges edges) { edges_ = edges; }
   PointerEdges edges() const { return edges_; }
@@ -187,7 +193,7 @@ class Mouse {
 
   // Whether `draw` draws the cursor at all (not in the original): not on
   // Android, where a finger points. The cursor's state is kept either way.
-  bool draws_cursor() const { return draws_cursor_; }
+  bool draws_cursor() const { return draws_cursor_ || touchpad_active(); }
   void set_draws_cursor(bool draws) { draws_cursor_ = draws; }
 
   // Not in the original: the host's drawing of the cursor beyond the
@@ -219,8 +225,13 @@ class Mouse {
   int pointer_y_ = 0;
   std::uint8_t buttons_ = 0;
   std::vector<Touch> touches_;
-  bool touch_press_ = false;
-  bool touch_interrupted_ = false;
+  struct Touchpad {
+    std::optional<std::int64_t> click;
+    bool navigating = false;  // Latched until both navigation fingers lift.
+    std::optional<std::array<Touch, 2>> pinch_start;
+  };
+  std::optional<Touchpad> pad_;
+  void update_pointer(int x, int y, std::uint8_t buttons, std::uint8_t shift, bool touchpad);
   PointerEdges edges_ = PointerEdges::kBand;
   EdgeScrollPointer edge_scroll_pointer_ = EdgeScrollPointer::kPushBack;
   int frozen_ = 0;

@@ -41,6 +41,13 @@ bool Mouse::reaches(int x, int y) const {
 }
 
 void Mouse::update(int x, int y, std::uint8_t buttons, std::uint8_t shift, bool from_touch) {
+  if (pad_ && from_touch) {
+    return;  // SDL also emulates a mouse with the first finger.
+  }
+  update_pointer(x, y, buttons, shift, false);
+}
+
+void Mouse::update_pointer(int x, int y, std::uint8_t buttons, std::uint8_t shift, bool touchpad) {
   const std::uint8_t old_buttons = buttons_;
   buttons_ = buttons & (kButtonLeft | kButtonRight | kButtonMiddle);
   bool moved = false;
@@ -60,20 +67,21 @@ void Mouse::update(int x, int y, std::uint8_t buttons, std::uint8_t shift, bool 
     }
   };
   edge(kButtonLeft, kEventLeftDown, kEventLeftUp);
-  if ((flags & kEventLeftDown) != 0) {
-    touch_press_ = from_touch || !touches_.empty();
-    touch_interrupted_ = touches_.size() > 1;
-  }
   edge(kButtonRight, kEventRightDown, kEventRightUp);
   edge(kButtonMiddle, kEventMiddleDown, kEventMiddleUp);
   if (flags != 0) {
     Event e;
     e.flags = flags;
+    e.touchpad = touchpad;
     e.shift = shift;
     e.buttons = buttons_;
     e.x = x_;
     e.y = y_;
-    events_->post(e);
+    if (!events_->post(e) && touchpad) {
+      // A stalled frame can fill the ring. Never leave a virtual press
+      // captured when its motion or release could not be queued.
+      interrupt_touch();
+    }
   }
 }
 
@@ -108,22 +116,110 @@ void Mouse::post_wheel(int notches, std::uint8_t shift) {
   events_->post(e);
 }
 
-void Mouse::touch(std::int64_t id, int x, int y) {
+void Mouse::start_touchpad(int x, int y) {
+  if (pad_) {
+    return;
+  }
+  pad_ = Touchpad{};
+  touches_.clear();
+  pointer_x_ = x_ = std::clamp(x, 0, width_ - 1);
+  pointer_y_ = y_ = std::clamp(y, 0, height_ - 1);
+}
+
+void Mouse::stop_touchpad() {
+  if (pad_) {
+    events_->discard_touchpad();
+    if (pad_->click) {
+      buttons_ &= ~kButtonLeft;
+    }
+    pad_.reset();
+    touches_.clear();
+  }
+}
+
+void Mouse::interrupt_touch() {
+  if (pad_) {
+    // Drop even a down/up pair still waiting in the GUI queue. A release
+    // already seen by a dialog must not activate its button on cancellation.
+    events_->discard_touchpad();
+    if (pad_->click) {
+      buttons_ &= ~kButtonLeft;
+    }
+    pad_ = Touchpad{};
+    touches_.clear();
+    Event e;
+    e.flags = kEventLeftUp;
+    e.touchpad = true;
+    e.cancelled = true;
+    e.x = x_;
+    e.y = y_;
+    events_->post(e);
+  }
+}
+
+std::optional<std::array<Touch, 2>> Mouse::take_pinch_start() {
+  return pad_ ? std::exchange(pad_->pinch_start, std::nullopt) : std::nullopt;
+}
+
+void Mouse::touch(std::int64_t id, int x, int y, bool down) {
+  if (pad_ && pad_->click == id) {
+    return;  // CLICK stays held wherever its owner moves.
+  }
   for (Touch& t : touches_) {
     if (t.id == id) {
+      const int dx = x - t.x;
+      const int dy = y - t.y;
       t.x = x;
       t.y = y;
+      if (pad_ && !pad_->navigating) {
+        update_pointer(std::clamp(x_ + dx, 0, width_ - 1), std::clamp(y_ + dy, 0, height_ - 1), buttons_, 0, true);
+      }
       return;
     }
   }
-  if (!touches_.empty()) {
-    interrupt_touch();
+  if (pad_) {
+    // Ignore orphan motion (e.g. after focus loss), extra fingers and
+    // touches in letterboxing. A role is assigned only at contact start.
+    if (!down || !reaches(x, y) || pad_->navigating) {
+      return;
+    }
+    if (click_area().contains(x, y)) {
+      if (!pad_->click && (buttons_ & kButtonLeft) == 0) {
+        pad_->click = id;
+        update_pointer(x_, y_, buttons_ | kButtonLeft, 0, true);
+      }
+      return;
+    }
+    if (!touches_.empty()) {
+      if (pad_->click) {
+        return;
+      }
+      pad_->navigating = true;
+      pad_->pinch_start = std::array{touches_.front(), Touch{id, x, y}};
+    }
   }
   touches_.push_back({id, x, y});
 }
 
-void Mouse::lift(std::int64_t id) {
-  std::erase_if(touches_, [id](const Touch& t) { return t.id == id; });
+void Mouse::lift(std::int64_t id, bool cancelled) {
+  if (pad_ && pad_->click == id) {
+    if (cancelled) {
+      interrupt_touch();
+    } else {
+      pad_->click.reset();
+      update_pointer(x_, y_, buttons_ & ~kButtonLeft, 0, true);
+    }
+    return;
+  }
+  const auto removed = std::erase_if(touches_, [id](const Touch& t) { return t.id == id; });
+  if (pad_ && removed != 0) {
+    if (cancelled) {
+      interrupt_touch();
+    } else if (touches_.empty()) {
+      pad_->navigating = false;
+      pad_->pinch_start.reset();
+    }
+  }
 }
 
 void Mouse::set_cursor(const Shp& sprites, std::size_t frame) {
@@ -161,7 +257,7 @@ bool Mouse::hidden_by_rect(const ClipRect& r) const {
 }
 
 bool Mouse::reaches_beyond() const {
-  if (!shown() || sprites_ == nullptr || !draws_cursor_) {
+  if (!shown() || sprites_ == nullptr || !draws_cursor()) {
     return false;
   }
   const SpriteFrame& f = sprites_->frame(frame_);
@@ -181,7 +277,7 @@ void Mouse::draw(Image8& frame) {
     cursor_beyond_(reaches_beyond() ? &sprites_->frame(frame_) : nullptr, pointer_x_, pointer_y_);
   }
   const std::optional<ClipRect> r = cursor_rect();
-  if (!r || !draws_cursor_ || hidden_by_rect(*r)) {
+  if (!r || !draws_cursor() || hidden_by_rect(*r)) {
     return;
   }
   ClipRect c = *r;

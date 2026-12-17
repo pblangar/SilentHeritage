@@ -709,10 +709,10 @@ TEST_CASE("Circles and measures are clicked or tapped at both ends, or dragged",
   // Touch prompts, but an external mouse still uses its own coordinates.
   rig.gui.mouse().set_edges(ui::PointerEdges::kNone);
   chart.select_tool(ChartTool::kCircle);
-  CHECK(chart.tools_prompt()[0] == "AIM AND LIFT TO SET THE CENTRE");
+  CHECK(chart.tools_prompt()[0] == "CLICK TO SET THE CENTRE");
   rig.click(400, 150);
   CHECK(chart.tools_prompt() ==
-        std::array<std::string, 2>{"LIFT TO SET THE EDGE", "LIFT ON THE CENTRE TO CANCEL"});
+        std::array<std::string, 2>{"CLICK TO SET THE EDGE", "CLICK THE CENTRE TO CANCEL"});
   rig.click(430, 150);
   REQUIRE(items.size() == 3);
   CHECK(items[2].points == std::vector{world_at(chart, 400, 150), world_at(chart, 430, 150)});
@@ -838,7 +838,7 @@ TEST_CASE("The first tap on the map after a tap on the toolbox is taken", "[char
   CHECK(items.empty());
 }
 
-TEST_CASE("The eraser frames the drawing under the mouse, not under a finger", "[charttools]") {
+TEST_CASE("The eraser frames the drawing under the mouse and the touchpad cursor", "[charttools]") {
   SH_REQUIRE_INSTALL(install);
   ControlRig rig(install);
   ChartStation& chart = open_chart(rig, true);
@@ -865,7 +865,7 @@ TEST_CASE("The eraser frames the drawing under the mouse, not under a finger", "
   CHECK(around_mark({450, 100}) != plain);
   rig.gui.mouse().set_edges(ui::PointerEdges::kNone);
   CHECK(around_mark({600, 400}) == plain);
-  CHECK(around_mark({450, 100}) == plain);
+  CHECK(around_mark({450, 100}) != plain);
 }
 
 TEST_CASE("The toolbox's prompt fits its two lines, for the mouse and for a finger", "[charttools]") {
@@ -883,7 +883,7 @@ TEST_CASE("The toolbox's prompt fits its two lines, for the mouse and for a fing
         CAPTURE(line);
         CHECK(font.text_width(line) <= kWidth);
         // Nothing of the other pointer's.
-        for (const char* word : edges == ui::PointerEdges::kNone ? std::array{"CLICK", "MIDDLE"}
+        for (const char* word : edges == ui::PointerEdges::kNone ? std::array{"LIFT", "MIDDLE"}
                                                                   : std::array{"TAP", "FINGER"}) {
           CHECK(line.find(word) == std::string::npos);
         }
@@ -1218,82 +1218,220 @@ void finger_drag(ControlRig& rig, std::array<int, 2> from, std::array<int, 2> to
   rig.frames(1);
 }
 
-// SDL posts the first finger's emulated mouse events before its finger
-// events. Keep that ordering, including when a whole tap fits in one frame.
-void aim(ControlRig& rig, int x, int y) {
-  ui::Mouse& mouse = rig.gui.mouse();
-  mouse.update(x, y, ui::kButtonLeft, 0, true);
-  mouse.touch(1, x, y);
-  rig.frames(1);
-}
-
-void lift(ControlRig& rig, int x, int y) {
-  ui::Mouse& mouse = rig.gui.mouse();
-  mouse.update(x, y, 0, 0, true);
-  mouse.lift(1);
-  rig.frames(2);
-}
-
 ChartStation& open_touch_chart(ControlRig& rig) {
-  rig.gui.mouse().set_edges(ui::PointerEdges::kNone);
-  rig.gui.mouse().set_draws_cursor(false);
+  ui::Mouse& mouse = rig.gui.mouse();
+  mouse.set_edges(ui::PointerEdges::kNone);
+  mouse.set_draws_cursor(false);
+  mouse.show();
   ChartStation& chart = open_chart(rig, true);
+  REQUIRE_FALSE(mouse.touchpad_active());
   rig.click(kToolsButton[0], kToolsButton[1]);
   rig.frames(2);
   REQUIRE(chart.panel() == ChartPanel::kTools);
+  REQUIRE(mouse.touchpad_active());
   return chart;
+}
+
+std::array<int, 2> cursor(const ui::Mouse& mouse) { return {mouse.x(), mouse.y()}; }
+
+// Reposition the moving thumb between strokes. SDL also sends the first
+// finger as a mouse, including its button edges.
+void move_cursor(ControlRig& rig, std::array<int, 2> to) {
+  ui::Mouse& mouse = rig.gui.mouse();
+  REQUIRE(mouse.touchpad_active());
+  while (cursor(mouse) != to) {
+    const auto old = cursor(mouse);
+    const int dx = std::clamp(to[0] - old[0], -250, 250);
+    const int dy = std::clamp(to[1] - old[1], -200, 200);
+    mouse.update(350, 230, ui::kButtonLeft, 0, true);
+    mouse.touch(17, 350, 230);
+    CHECK(cursor(mouse) == old);
+    mouse.update(350 + dx, 230 + dy, ui::kButtonLeft, 0, true);
+    mouse.touch(17, 350 + dx, 230 + dy, false);
+    mouse.update(350 + dx, 230 + dy, 0, 0, true);
+    mouse.lift(17);
+    rig.frames(1);
+    REQUIRE(cursor(mouse) == std::array{old[0] + dx, old[1] + dy});
+  }
+}
+
+void pad_click(ControlRig& rig, std::array<int, 2> at) {
+  move_cursor(rig, at);
+  ui::Mouse& mouse = rig.gui.mouse();
+  mouse.update(65, 425, ui::kButtonLeft, 0, true);
+  mouse.touch(4, 65, 425);
+  mouse.update(65, 425, 0, 0, true);
+  mouse.lift(4);
+  rig.frames(3);
 }
 
 }  // namespace
 
-TEST_CASE("A finger previews the chart cross and places only the mark at release", "[charttools][precision]") {
+TEST_CASE("The chart touchpad keeps the cursor between strokes, tools and modes", "[charttools][precision]") {
   SH_REQUIRE_INSTALL(install);
   ControlRig rig(install);
   ChartStation& chart = open_touch_chart(rig);
-  chart.select_tool(ChartTool::kMark);
-  const auto& items = chart.annotations().items();
-  const auto cx = chart.view().center_x();
-  const auto cy = chart.view().center_y();
-  const Image8 before = rig.screen_image;
-  aim(rig, 400, 150);
-  aim(rig, 500, 220);
-  CHECK(items.empty());
-  CHECK(chart.view().center_x() == cx);
-  CHECK(chart.view().center_y() == cy);
-  // The actual cursor sprite at (500,180), with no trail at (400,110).
-  Image8 expected = before;
-  const auto& cross = rig.screen->env().assets.cursors.frame(static_cast<std::size_t>(ui::CursorId::kCross));
-  draw_sprite_clipped(Viewport::full(expected), cross, 500, 180);
-  int changed = 0;
-  for (int y = -7; y <= 7; ++y) {
-    for (int x = -7; x <= 7; ++x) {
-      changed += expected.at(500 + x, 180 + y) != before.at(500 + x, 180 + y);
-      REQUIRE(rig.screen_image.at(500 + x, 180 + y) == expected.at(500 + x, 180 + y));
-      REQUIRE(rig.screen_image.at(400 + x, 110 + y) == before.at(400 + x, 110 + y));
-    }
-  }
-  CHECK(changed > 0);
-  rig.save("touch_precision_mark");
-  lift(rig, 501, 222);
-  REQUIRE(items.size() == 1);
-  CHECK(items[0].points == std::vector{world_at(chart, 501, 182)});
-  // A fast tap near the top edge, both finger events already delivered.
   ui::Mouse& mouse = rig.gui.mouse();
-  mouse.update(350, 12, ui::kButtonLeft, 0, true);
-  mouse.touch(1, 350, 12);
-  lift(rig, 350, 12);
-  REQUIRE(items.size() == 2);
-  CHECK(items[1].points == std::vector{world_at(chart, 350, 0)});
-  // A sideways offset near the bar keeps the last row reachable. Crossing
-  // the strip and the middle of the screen does not flip the offset.
-  finger_drag(rig, {550, 440}, {500, chart.view().y1()});
-  finger_drag(rig, {550, 440}, {250, 230});
-  REQUIRE(items.size() == 4);
-  CHECK(items[2].points == std::vector{world_at(chart, 460, chart.view().y1())});
-  CHECK(items[3].points == std::vector{world_at(chart, 210, 230)});
+  REQUIRE(mouse.draws_cursor());
+  CHECK(cursor(mouse) == std::array{320, chart.view().y1() / 2});
+  const auto& items = chart.annotations().items();
+  pad_click(rig, tool_button(ChartTool::kMark));
+  REQUIRE(chart.tool() == ChartTool::kMark);
+  CHECK(cursor(mouse) == tool_button(ChartTool::kMark));
+  CHECK(mouse.cursor_frame() == static_cast<std::size_t>(ui::CursorId::kPointer));
+  move_cursor(rig, {400, 110});
+  move_cursor(rig, {500, 180});
+  CHECK(items.empty());
+  REQUIRE(mouse.cursor_frame() == static_cast<std::size_t>(ui::CursorId::kCross));
+  // Check the drawn sprite, including the absence of a trail.
+  const Image8 shown = rig.screen_image;
+  mouse.erase(rig.screen_image);
+  Image8 expected = rig.screen_image;
+  draw_sprite_clipped(Viewport::full(expected), rig.screen->env().assets.cursors.frame(mouse.cursor_frame()), 500, 180);
+  CHECK_FALSE(std::ranges::equal(shown.pixels(), rig.screen_image.pixels()));
+  CHECK(std::ranges::equal(shown.pixels(), expected.pixels()));
+  pad_click(rig, {500, 180});
+  REQUIRE(items.size() == 1);
+  CHECK(items[0].points == std::vector{world_at(chart, 500, 180)});
+  pad_click(rig, kUndoButton);
+  CHECK(items.empty());
+  move_cursor(rig, {0, 0});
+  mouse.touch(7, 300, 180);
+  mouse.touch(7, 10, 10, false);
+  mouse.lift(7);
+  CHECK(cursor(mouse) == std::array{0, 0});
+  move_cursor(rig, {639, 479});
+  CHECK(mouse.cursor_frame() == static_cast<std::size_t>(ui::CursorId::kPointer));
+  move_cursor(rig, {300, 200});
+  chart.exit_annotating();
+  CHECK_FALSE(mouse.touchpad_active());
+  CHECK_FALSE(mouse.draws_cursor());
+  chart.start_plotting();
+  rig.frames(2);
+  REQUIRE(mouse.touchpad_active());
+  CHECK(cursor(mouse) == std::array{300, 200});
+  chart.exit_plotting();
+  rig.frames(2);
+  CHECK_FALSE(mouse.touchpad_active());
+  mouse.update(50, 180, ui::kButtonLeft, 0, true);
+  CHECK(cursor(mouse) == std::array{50, 180});
 }
 
-TEST_CASE("Touch lines, circles and rulers use one adjustable point per lift", "[charttools][precision]") {
+TEST_CASE("CLICK owns the button at either inside edge, in both thumb orders", "[charttools][precision]") {
+  SH_REQUIRE_INSTALL(install);
+  ControlRig rig(install);
+  ChartStation& chart = open_touch_chart(rig);
+  ui::Mouse& mouse = rig.gui.mouse();
+  pad_click(rig, tool_button(ChartTool::kPencil));
+  REQUIRE(chart.tool() == ChartTool::kPencil);
+  const auto& items = chart.annotations().items();
+  const auto zoom = chart.view().zoom();
+  const auto centre = std::array{chart.view().center_x(), chart.view().center_y()};
+  for (bool click_first : {true, false}) {
+    for (bool click_up_first : {true, false}) {
+      CAPTURE(click_first, click_up_first);
+      move_cursor(rig, {350, 140});
+      CHECK(items.empty());
+      if (!click_first) {
+        mouse.touch(21, 112, 384);
+      }
+      mouse.touch(0, 111, 384);
+      if (click_first) {
+        mouse.touch(21, 112, 384);
+      }
+      REQUIRE(mouse.touchpad_pressed());
+      REQUIRE(mouse.touches().size() == 1);
+      mouse.touch(0, 300, 10, false);
+      mouse.touch(8, 460, 150);  // Extra finger cannot start a pinch.
+      mouse.lift(8);
+      rig.frames(1);
+      CHECK(cursor(mouse) == std::array{350, 140});
+      mouse.touch(21, 172, 404, false);
+      rig.frames(1);
+      REQUIRE(chart.draft());
+      CHECK(items.empty());
+      mouse.lift(click_up_first ? 0 : 21);
+      rig.frames(2);
+      CHECK(mouse.touchpad_pressed() == !click_up_first);
+      CHECK(items.size() == (click_up_first ? 1 : 0));
+      mouse.lift(click_up_first ? 21 : 0);
+      rig.frames(2);
+      REQUIRE(items.size() == 1);
+      CHECK(items[0].kind == Kind::kStroke);
+      CHECK(items[0].points.front() == world_at(chart, 350, 140));
+      CHECK(items[0].points.back() == world_at(chart, 410, 160));
+      CHECK(cursor(mouse) == std::array{410, 160});
+      CHECK(chart.view().zoom() == zoom);
+      CHECK(std::array{chart.view().center_x(), chart.view().center_y()} == centre);
+      chart.undo_annotation();
+    }
+  }
+  // An entire stroke between frames must not collapse into a click.
+  mouse.touch(4, 15, 479);
+  mouse.touch(9, 300, 200);
+  mouse.touch(9, 330, 210, false);
+  mouse.lift(9);
+  mouse.lift(4);
+  rig.frames(3);
+  REQUIRE(items.size() == 1);
+  CHECK(items[0].points.back() == world_at(chart, 440, 170));
+}
+
+TEST_CASE("Two starts just outside CLICK latch navigation until both lift", "[charttools][precision]") {
+  SH_REQUIRE_INSTALL(install);
+  ControlRig rig(install);
+  ChartStation& chart = open_touch_chart(rig);
+  ui::Mouse& mouse = rig.gui.mouse();
+  chart.select_tool(ChartTool::kMark);
+  const auto sub = rig.mission().player().position();
+  const auto pos = cursor(mouse);
+  for (bool near_first : {true, false}) {
+    for (bool near_up_first : {true, false}) {
+      CAPTURE(near_first, near_up_first);
+      look(chart, sub.x, sub.z, 8);
+      rig.frames(1);
+      const auto zoom = chart.view().zoom();
+      const auto centre = std::array{chart.view().center_x(), chart.view().center_y()};
+      if (!near_first) {
+        mouse.touch(53, 400, 320);
+      }
+      mouse.touch(7, near_first ? 112 : 111, near_first ? 384 : 383);
+      if (near_first) {
+        mouse.touch(53, 400, 320);
+      }
+      mouse.touch(7, 60, 410, false);  // Cross into CLICK before the first frame.
+      mouse.touch(53, 500, 290, false);
+      mouse.touch(97, 60, 430);
+      REQUIRE(mouse.touches().size() == 2);
+      CHECK_FALSE(mouse.touchpad_pressed());
+      rig.frames(2);
+      CHECK(chart.view().zoom() > zoom);
+      CHECK(std::array{chart.view().center_x(), chart.view().center_y()} != centre);
+      const auto after_zoom = chart.view().zoom();
+      const auto after_pan = std::array{chart.view().center_x(), chart.view().center_y()};
+      mouse.touch(7, 80, 420, false);
+      mouse.touch(53, 520, 300, false);
+      rig.frames(1);
+      CHECK(chart.view().zoom() == after_zoom);
+      CHECK(std::array{chart.view().center_x(), chart.view().center_y()} != after_pan);
+      mouse.lift(near_up_first ? 7 : 53);
+      mouse.touch(near_up_first ? 53 : 7, 10, 430, false);
+      mouse.lift(97);
+      mouse.touch(23, 0, 479);
+      CHECK_FALSE(mouse.touchpad_pressed());
+      mouse.lift(23);
+      mouse.lift(near_up_first ? 53 : 7);
+      rig.frames(2);
+      CHECK(cursor(mouse) == pos);
+      CHECK(chart.annotations().empty());
+      CHECK(mouse.buttons() == 0);
+    }
+  }
+  pad_click(rig, pos);
+  CHECK(chart.annotations().items().size() == 1);
+}
+
+TEST_CASE("The touchpad uses the same endpoints for lines, circles and rulers", "[charttools][precision]") {
   SH_REQUIRE_INSTALL(install);
   ControlRig rig(install);
   ChartStation& chart = open_touch_chart(rig);
@@ -1302,14 +1440,10 @@ TEST_CASE("Touch lines, circles and rulers use one adjustable point per lift", "
   const auto b = world_at(chart, 450, 160);
   for (const ChartTool tool : {ChartTool::kLine, ChartTool::kCircle, ChartTool::kRuler}) {
     CAPTURE(tool);
-    chart.select_tool(tool);
-    aim(rig, 310, 160);
-    aim(rig, 350, 180);
-    CHECK_FALSE(chart.draft());
-    CHECK_FALSE(chart.ruler());
-    lift(rig, 350, 180);
-    aim(rig, 410, 190);
-    aim(rig, 450, 200);
+    pad_click(rig, tool_button(tool));
+    REQUIRE(chart.tool() == tool);
+    pad_click(rig, {350, 140});
+    move_cursor(rig, {450, 160});
     CHECK(items.empty());
     if (tool == ChartTool::kRuler) {
       REQUIRE(chart.ruler());
@@ -1318,7 +1452,7 @@ TEST_CASE("Touch lines, circles and rulers use one adjustable point per lift", "
       REQUIRE(chart.draft());
       CHECK(chart.draft()->points.back() == a);
     }
-    lift(rig, 450, 200);
+    pad_click(rig, {450, 160});
     if (tool == ChartTool::kRuler) {
       REQUIRE(chart.ruler());
       CHECK(*chart.ruler() == std::array{a, b});
@@ -1326,7 +1460,7 @@ TEST_CASE("Touch lines, circles and rulers use one adjustable point per lift", "
       if (tool == ChartTool::kLine) {
         REQUIRE(chart.draft());
         CHECK(chart.draft()->points == std::vector{a, b});
-        finger_drag(rig, {430, 190}, {450, 200});  // Finish at the last point.
+        pad_click(rig, {450, 160});
       }
       REQUIRE(items.size() == 1);
       CHECK(items.front().kind == (tool == ChartTool::kLine ? Kind::kLine : Kind::kCircle));
@@ -1336,95 +1470,157 @@ TEST_CASE("Touch lines, circles and rulers use one adjustable point per lift", "
   }
 }
 
-TEST_CASE("A second finger takes over from touch plotting without committing a point", "[charttools][precision]") {
+TEST_CASE("Cancellation releases the touchpad without activating the map or panel", "[charttools][precision]") {
   SH_REQUIRE_INSTALL(install);
   ControlRig rig(install);
   ChartStation& chart = open_touch_chart(rig);
-  chart.select_tool(ChartTool::kCircle);
-  finger_drag(rig, {400, 150}, {410, 160});
-  REQUIRE(chart.draft());
-  const auto centre = chart.draft()->points;
   ui::Mouse& mouse = rig.gui.mouse();
-  aim(rig, 303, 157);
-  aim(rig, 313, 157);
-  mouse.touch(2, 353, 157);
-  rig.frames(1);
-  const auto anchor = chart.view().screen_to_chart(333, 157);
-  mouse.touch(2, 413, 197);
-  aim(rig, 253, 197);
-  CHECK(chart.view().zoom() == (4 << 16));
-  const auto under = chart.view().screen_to_chart(333, 197);
-  CHECK(std::abs(under[0] - anchor[0]) <= chart.view().step());
-  CHECK(std::abs(under[1] - anchor[1]) <= chart.view().step());
-  mouse.lift(2);
-  rig.frames(1);
-  lift(rig, 253, 197);
-  REQUIRE(chart.draft());
-  CHECK(chart.draft()->points == centre);
-  CHECK(chart.annotations().empty());
   chart.select_tool(ChartTool::kMark);
-  aim(rig, 380, 200);
-  mouse.touch(2, 430, 200);
-  mouse.lift(2);  // A second finger can also come and go between frames.
-  lift(rig, 380, 200);
+  mouse.touch(4, 80, 400);
+  rig.frames(1);
+  mouse.lift(4, true);
+  rig.frames(2);
+  mouse.touch(4, 80, 400);
+  mouse.lift(4);
+  mouse.interrupt_touch();  // Focus lost with both edges still in the queue.
+  rig.frames(2);
+  mouse.touch(4, 80, 400);
+  rig.frames(1);
+  rig.key(ui::kKeyEsc);
+  mouse.lift(4);
+  rig.frames(2);
+  CHECK(chart.panel() == ChartPanel::kTools);
   CHECK(chart.annotations().empty());
+  move_cursor(rig, tool_button(ChartTool::kCircle));
+  mouse.touch(4, 80, 400);
+  rig.frames(1);
+  mouse.lift(4, true);
+  rig.frames(2);
+  CHECK(chart.tool() == ChartTool::kMark);
+  pad_click(rig, tool_button(ChartTool::kPencil));
+  move_cursor(rig, {400, 120});
+  mouse.touch(4, 80, 400);
+  mouse.touch(5, 400, 200);
+  mouse.touch(5, 440, 210, false);
+  rig.frames(2);
+  REQUIRE(chart.draft());
+  mouse.lift(5, true);
+  mouse.touch(4, 450, 120, false);
+  mouse.lift(4);
+  rig.frames(2);
+  CHECK_FALSE(chart.draft());
+  CHECK_FALSE(mouse.touchpad_pressed());
+  CHECK(cursor(mouse) == std::array{440, 130});
+  CHECK(chart.annotations().empty());
+  // An overloaded event queue cannot strand a virtual press in the GUI.
+  mouse.touch(4, 80, 400);
+  rig.frames(1);
+  mouse.touch(5, 400, 200);
+  for (std::size_t i = 0; i <= ui::EventQueue::kCapacity; ++i) {
+    mouse.touch(5, i % 2 == 0 ? 410 : 400, 200, false);
+  }
+  mouse.lift(4);
+  mouse.lift(5);
+  rig.frames(2);
+  CHECK_FALSE(mouse.touchpad_pressed());
+  CHECK_FALSE(chart.capturing());
+  CHECK(chart.annotations().empty());
+  const auto panel = chart.panel_position();
+  mouse.touch(4, 80, 400);
+  rig.frames(1);
+  move_cursor(rig, {100, 305});
+  move_cursor(rig, {125, 320});
+  mouse.lift(4);
+  rig.frames(2);
+  CHECK(chart.panel_position() == panel);
+  CHECK(chart.annotations().empty());
+  pad_click(rig, kBarConn);
+  rig.frames(5);
+  CHECK(rig.screen->stations().current() == StationId::kConn);
+  CHECK_FALSE(mouse.touchpad_active());
+  CHECK(mouse.buttons() == 0);
 }
 
-TEST_CASE("Interrupted touches and releases over the UI do not place marks", "[charttools][precision]") {
+TEST_CASE("The touchpad reaches controls behind CLICK and yields to dialogs", "[charttools][precision]") {
   SH_REQUIRE_INSTALL(install);
   ControlRig rig(install);
   ChartStation& chart = open_touch_chart(rig);
-  chart.select_tool(ChartTool::kMark);
-  aim(rig, 410, 220);
-  rig.gui.mouse().interrupt_touch();
-  lift(rig, 410, 220);
-  aim(rig, 410, 220);
-  rig.key(ui::kKeyEsc);
-  lift(rig, 410, 220);
-  CHECK(chart.panel() == ChartPanel::kTools);
-  aim(rig, 410, 220);
-  lift(rig, 410, 470);  // Command bar.
-  aim(rig, 410, 220);
-  lift(rig, 100, 350);  // Panel.
-  aim(rig, 410, 220);
-  aim(rig, 100, 456);  // Only the cross is over the panel.
-  lift(rig, 100, 456);
-  const auto panel = chart.panel_position();
-  aim(rig, 410, 220);
-  aim(rig, 100, 305);
-  aim(rig, 105, 305);
-  aim(rig, 115, 315);
-  lift(rig, 115, 315);
-  CHECK(chart.panel_position() == panel);
-  aim(rig, 410, 220);
-  lift(rig, -10, 220);  // Outside the frame, before the GUI clamps x.
-  CHECK(chart.annotations().empty());
-  finger_drag(rig, {410, 200}, {430, 200});
-  CHECK(chart.annotations().items().size() == 1);
+  ui::Mouse& mouse = rig.gui.mouse();
+  const auto& items = chart.annotations().items();
+  pad_click(rig, tool_button(ChartTool::kMark));
+  pad_click(rig, {kPanelX + 0xb + 17 + 6, kPanelY + 0x46 + 6});
+  pad_click(rig, {kPanelX + 0x54 + 17 + 6, kPanelY + 0x46 + 6});
+  pad_click(rig, {450, 100});
+  REQUIRE(items.size() == 1);
+  CHECK(items.front().ink == ChartInk::kRed);
+  CHECK(items.front().symbol == ChartSymbol::kCircle);
+  pad_click(rig, kClearButton);
+  REQUIRE(rig.screen->env().modals.modal_active());
+  CHECK_FALSE(mouse.touchpad_active());
+  rig.key(0x314e);  // N
+  rig.frames(4);
+  REQUIRE(mouse.touchpad_active());
+  CHECK(cursor(mouse) == kClearButton);
+  REQUIRE(items.size() == 1);
+  pad_click(rig, tool_button(ChartTool::kEraser));
+  pad_click(rig, {450, 100});
+  CHECK(items.empty());
+  pad_click(rig, tool_button(ChartTool::kNote));
+  std::deque<std::uint16_t> pending{0x1e41, 0x3042, 0x1c0d};  // A, B, Enter
+  rig.gui.set_pump([&] {
+    ++rig.tick;
+    if (!pending.empty()) {
+      CHECK_FALSE(mouse.touchpad_active());
+      mouse.post_key(pending.front(), 0);
+      pending.pop_front();
+    }
+  });
+  pad_click(rig, {440, 130});
+  rig.frames(5);
+  REQUIRE(mouse.touchpad_active());
+  REQUIRE(items.size() == 1);
+  CHECK(items.front().text == "AB");
+  CHECK(items.front().points == std::vector{world_at(chart, 440, 130)});
+  REQUIRE(mouse.click_area().contains(kMapControlsSwitch[0], kMapControlsSwitch[1]));
+  pad_click(rig, kMapControlsSwitch);
+  CHECK(chart.panel() == ChartPanel::kMap);
+  CHECK_FALSE(mouse.touchpad_active());
 }
 
-TEST_CASE("Touch plotting adds the aimed waypoint on lift only in Extended", "[charttools][precision]") {
+TEST_CASE("Only Extended plots with the touchpad and one CLICK creates one waypoint", "[charttools][precision]") {
   SH_REQUIRE_INSTALL(install);
-  for (const bool tools : {true, false}) {
+  for (bool tools : {true, false}) {
     ControlRig rig(install);
-    rig.gui.mouse().set_edges(ui::PointerEdges::kNone);
+    ui::Mouse& mouse = rig.gui.mouse();
+    mouse.set_edges(ui::PointerEdges::kNone);
     ChartStation& chart = open_chart(rig, tools);
     const auto sub = rig.mission().player().position();
     look(chart, sub.x, sub.z, 8);
     chart.start_plotting();
     rig.frames(2);
+    REQUIRE(mouse.touchpad_active() == tools);
     const auto point = world_at(chart, 300, 200);
-    aim(rig, 350, 190);
-    aim(rig, 300, 240);
     const auto& route = rig.mission().player().route();
-    CHECK(route.count == 0);
-    lift(rig, 300, 240);
     if (tools) {
-      REQUIRE(route.count == 1);
-      CHECK(route.x[0] == point.x);
-      CHECK(route.z[0] == point.z);
-    } else {
+      move_cursor(rig, {300, 200});
+      mouse.touch(17, 150, 260);
+      mouse.touch(4, 80, 400);
+      rig.frames(1);
       CHECK(route.count == 0);
+      mouse.lift(4);
+      mouse.lift(17);
+      rig.frames(3);
+    } else {
+      rig.click(300, 200);
+    }
+    REQUIRE(route.count == 1);
+    CHECK(route.x[0] == point.x);
+    CHECK(route.z[0] == point.z);
+    if (tools) {
+      pad_click(rig, {kPanelX + 0x51 + 30, kPanelY + 0x2d + 8});  // CLEAR
+      CHECK(route.count == 0);
+      pad_click(rig, {kPanelX + 0xc + 30, kPanelY + 0x2d + 8});  // EXIT
+      CHECK_FALSE(mouse.touchpad_active());
     }
   }
 }
