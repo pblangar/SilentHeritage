@@ -49,6 +49,7 @@
 | VIS-006 | VIS | Mejoras de terreno, barcos, niebla e iluminación | P2 | Idea | Por decidir |
 | VIS-008 | VIS | Cielo: nubes, amaneceres, iluminación y atmósfera | P2 | Por investigar | Por decidir |
 | VIS-009 | VIS | Costas y terreno: texturas, sombreado y bruma | P2 | Por investigar | Por decidir |
+| VIS-010 | VIS | Aviones invisibles o poco legibles en vistas exteriores móviles | P1 | Incidencia por diagnosticar | Por decidir |
 | VIS-007 | VIS | Sala principal panorámica conservando píxeles originales | P3 | **Aplazado**: escaso retorno jugable | Sin asignar |
 | CAR-001 | CAR | War Diary: diario persistente de patrullas | P1 | Propuesta técnica | Por decidir |
 | CAR-002 | CAR | Distinciones / challenges verificables y coleccionables | P1 | Propuesta de diseño | Por decidir |
@@ -151,6 +152,16 @@
 - **Restricciones:** preservar coordenadas de costa, colisiones y visibilidad existentes; evitar añadir geometría o vegetación que falsifique observación/identificación; rendimiento Android.
 - **Pruebas:** misma escena/cámara con antes-después en costa próxima y lejana, distintos niveles del mar, iluminación y niebla; perfilado en S23.
 - **Prioridad/estado/release:** P2 · Idea por investigar · Sin asignar.
+
+#### VIS-010 — Aviones visibles y contactos aéreos legibles en Android
+- **Problema comunicado por el usuario:** actualmente no se distinguen los aviones en la vista exterior del móvil. Determinar si es ausencia real de renderizado, fallo de avistamiento o representación demasiado pequeña / de bajo contraste.
+- **Código constatado:** `src/game/world_view_adapter.cpp` solo añade aeronaves individuales con `airborne() && sighted()` y formaciones `sighted()`; `src/view/object_draw.cpp` dibuja sprites por orientación (`draw_aircraft`) y formaciones como puntos de un píxel (`draw_air_group`); `src/sim/aircraft.cpp` gestiona avistamiento/actividad; `tests/airview_test.cpp` prueba el recorrido avión avistado → objeto de escena.
+- **Primero diagnosticar:** comprobar generación/presencia de aviones, bandera de avistamiento, filtro de escena, rangos de proyección, cuadro de sprite y color/paleta; reproducir en el puente, periscopio y según corresponda en estaciones exteriores con condiciones controladas, de día y noche.
+- **Propuesta si se confirma problema visual:** mejorar contraste y silueta de aeronaves detectadas, mínimo de legibilidad visual a distancias justificadas, iconografía de contacto lejano solo si es coherente con la detección y estética original; preservar escala angular y orientación.
+- **No alterar:** IA, frecuencia de ataques, detección, alcance visual real, balística, colisiones, posiciones, ni mostrar blancos no detectados. No confundir mejora de visualización con revelación de amenazas ocultas.
+- **Aceptación:** avión conocido y avistado visible en capturas reproducibles y en Galaxy S23 a distancias pertinentes; no visible antes de avistamiento; referencias de posición y tamaño consistentes; no regresiones en Classic/periscopio ni pérdida sustancial de FPS.
+- **Pruebas:** ampliar `tests/airview_test.cpp` con aserciones visuales/píxeles según distancia y fondos claros/oscuros; APK de prueba mediante GitHub Actions y verificación manual en S23.
+- **Prioridad/estado/release:** P1 · Incidencia por diagnosticar · Sin asignar.
 
 #### VIS-007 — Sala principal panorámica [APLAZADA]
 - Propuesta considerada, pero el usuario **no percibe suficiente mejora jugable** al extender los laterales.
@@ -261,6 +272,7 @@
 | 2026-12-17 | Priorizar que los tres estados del mar sean distinguibles; investigar primero render actual, oclusión/horizonte y oscilación sin asumir su relación causal. |
 | 2026-12-17 | No fijar todavía asignación de features a releases: backlog primero, planificación después. |
 | 2026-12-17 | Estudiar cielo (VIS-008) y terreno/costas (VIS-009) por mejoras graduales de render sin cambiar visibilidad, geometría navegable ni simulación. |
+| 2026-12-17 | Investigar la ausencia visual de aeronaves (VIS-010) antes de rediseñar sprites; mantener filtros de avistamiento y no revelar contactos no detectados. |
 
 ## 6. Registro de releases (pendiente de planificación)
 
