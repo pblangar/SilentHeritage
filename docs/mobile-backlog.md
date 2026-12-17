@@ -47,6 +47,8 @@
 | VIS-004 | VIS | Movimiento de vista asociado a mar, coherente con instrumentos | P2 | Por investigar | Por decidir |
 | VIS-005 | VIS | Periscopio panorámico sin distorsión ni errores angulares | P1 | Idea técnica prioritaria; requiere estudio | Por decidir |
 | VIS-006 | VIS | Mejoras de terreno, barcos, niebla e iluminación | P2 | Idea | Por decidir |
+| VIS-008 | VIS | Cielo: nubes, amaneceres, iluminación y atmósfera | P2 | Por investigar | Por decidir |
+| VIS-009 | VIS | Costas y terreno: texturas, sombreado y bruma | P2 | Por investigar | Por decidir |
 | VIS-007 | VIS | Sala principal panorámica conservando píxeles originales | P3 | **Aplazado**: escaso retorno jugable | Sin asignar |
 | CAR-001 | CAR | War Diary: diario persistente de patrullas | P1 | Propuesta técnica | Por decidir |
 | CAR-002 | CAR | Distinciones / challenges verificables y coleccionables | P1 | Propuesta de diseño | Por decidir |
@@ -133,6 +135,22 @@
 #### VIS-006 — Barcos, terreno y condiciones atmosféricas
 - Mejorar progresivamente claridad de barcos, tierra, niebla, iluminación y mar conservando el lenguaje gráfico clásico.
 - Investigar los recursos, la profundidad de color y las limitaciones de paleta antes de elegir técnica.
+
+#### VIS-008 — Cielo atmosférico y nubes de mayor calidad
+- **Problema:** cielo panorámico de baja resolución, nubes poco expresivas y transiciones atmosféricas limitadas.
+- **Código:** `src/view/backdrop.cpp` usa panorama `1280 x 65`, duplicado verticalmente; `src/view/world_palette.cpp` aplica luz diurna/nocturna y niebla; `src/view/world_view.cpp` carga la imagen desde `.ENV`.
+- **Propuesta incremental:** evaluar mejor muestreo y resolución, variación visual de nubosidad coherente con weather, gradientes de horizonte/amanecer/atardecer y, solo después, capas de nubes con movimiento lento.
+- **Restricciones:** no distorsionar azimut, referencias angulares, sol, luna u horizonte; no modificar detección, visibilidad física ni clima de simulación. Recursos originales sin redistribución no autorizada; cambios reversibles.
+- **Pruebas:** comparación fija por clima, rumbo y hora (día/noche/amanecer); coste en S23; coherencia con paleta y mar.
+- **Prioridad/estado/release:** P2 · Idea por investigar · Sin asignar.
+
+#### VIS-009 — Costas, relieve y texturas terrestres
+- **Problema:** superficies de tierra y siluetas costeras visualmente simples a diferentes distancias.
+- **Código:** `src/view/terrain.cpp` triangula el mapa de alturas `.WLD` (dos triángulos por celda) y utiliza sombreado solar; `src/view/world_view.cpp` carga `ART/TTEXT.PCC` y tablas de sombras de la paleta.
+- **Propuesta incremental:** mejorar textura y sombreado de superficies, profundidad por distancia/bruma y tratamiento visual de la línea de costa; evaluar objetos y rompientes sin modificar alturas del terreno.
+- **Restricciones:** preservar coordenadas de costa, colisiones y visibilidad existentes; evitar añadir geometría o vegetación que falsifique observación/identificación; rendimiento Android.
+- **Pruebas:** misma escena/cámara con antes-después en costa próxima y lejana, distintos niveles del mar, iluminación y niebla; perfilado en S23.
+- **Prioridad/estado/release:** P2 · Idea por investigar · Sin asignar.
 
 #### VIS-007 — Sala principal panorámica [APLAZADA]
 - Propuesta considerada, pero el usuario **no percibe suficiente mejora jugable** al extender los laterales.
@@ -242,6 +260,7 @@
 | 2026-12-17 | Tripulación persistente: pocos oficiales y mínima microgestión; efectos sobre simulación únicamente tras diseño y validación específica. |
 | 2026-12-17 | Priorizar que los tres estados del mar sean distinguibles; investigar primero render actual, oclusión/horizonte y oscilación sin asumir su relación causal. |
 | 2026-12-17 | No fijar todavía asignación de features a releases: backlog primero, planificación después. |
+| 2026-12-17 | Estudiar cielo (VIS-008) y terreno/costas (VIS-009) por mejoras graduales de render sin cambiar visibilidad, geometría navegable ni simulación. |
 
 ## 6. Registro de releases (pendiente de planificación)
 
