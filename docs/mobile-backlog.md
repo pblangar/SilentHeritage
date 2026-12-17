@@ -10,7 +10,7 @@
 
 **Prioridades orientativas:** `P0` bloqueante / corregir de inmediato; `P1` mejora muy valiosa o ampliamente utilizada; `P2` conveniente; `P3` exploratoria. **No son fechas ni compromisos de release.**
 
-**Categorías:** `UX` controles y ergonomía; `VIS` representación visual; `CAR` carrera y progresión; `SIM` simulación; `AND` plataforma Android; `PUB` publicación y derechos; `QA` calidad y versiones.
+**Categorías:** `UX` controles y ergonomía; `AUD` música y ambientación sonora; `VIS` representación visual; `CAR` carrera y progresión; `SIM` simulación; `AND` plataforma Android; `PUB` publicación y derechos; `QA` calidad y versiones.
 
 **Reglas:**
 1. Inspeccionar código y recursos antes de diseñar cambios.
@@ -42,6 +42,7 @@
 | UX-007 | UX | Lupa de precisión para anotaciones y waypoints del mapa | P2 | Idea | Por decidir |
 | UX-008 | UX | Acceso ergonómico a compresión temporal | P2 | Idea | Por decidir |
 | UX-009 | UX | Estación de escucha / hidrófonos con rumbos acústicos y registros de contacto | P1 | Idea técnica; requiere prototipo y revisión UX | Por decidir |
+| AUD-001 | AUD | Música ambiental naval: referencia BSO *La caza del Octubre Rojo* | P2 | Idea / revisar derechos y arquitectura de audio | Por decidir |
 | VIS-001 | VIS | Estados de mar 0/1/2 visualmente reconocibles | P1 | Por investigar / prototipo | Por decidir |
 | VIS-002 | VIS | Oleaje visible, espuma y crestas sin cambiar física | P1 | Por investigar | Por decidir |
 | VIS-003 | VIS | Verificar y mejorar ocultación de buques por horizonte y oleaje | P1 | Por investigar; distinguir efectos | Por decidir |
@@ -118,6 +119,17 @@
 - **Riesgos:** `StationId` / `kStationCount` / mapeo SH.EXE de 11 estaciones, guardados, accesos del CONN, ubicación gráfica de una estación nueva y derechos de recursos originales; considerar página secundaria de estación existente antes de añadir ID nuevo. No reutilizar la consola radar como si fuese sonar.
 - **Aceptación:** lectura de rumbos correcta frente a heading del jugador; actualización y caducidad de contactos sin filtrar información no detectada; funcionamiento de sensores, IA, audio, chart y guardados intacto; experiencia táctil S23 validada.
 - **Prioridad/estado/release:** P1 · Idea técnica, no implementada · Sin asignar.
+
+### Música y ambientación sonora
+
+#### AUD-001 — BSO de *La caza del Octubre Rojo* como referencia ambiental
+- **Idea del usuario:** incorporar música de atmósfera naval como la BSO de la película *La caza del Octubre Rojo* para reforzar inmersión, tensión y sensación de aislamiento.
+- **Pendiente de decisión:** si se pretende reproducción opcional de archivos que el usuario aporta legítimamente (sin distribuirlos en la APK), integración de música compuesta/licenciada para el juego o solo dirección estética/musical inspirada en la atmósfera. No asumir permiso de distribución por tener copia de la película, disco o juego.
+- **Propiedad intelectual:** no incluir ni descargar pistas, grabaciones, melodías o arreglos reconocibles de la BSO comercial en el repositorio/APK sin licencia adecuada. Si se comercializa, usar música original o expresamente licenciada; mantener atribuciones y pruebas documentales.
+- **Diseño:** música opcional en menú/puerto o momentos narrativos, evitando cubrir sonidos tácticos vitales (hélices, sonar, motores, avisos); controles independientes de volumen/mute; considerar que el silencio también es un recurso de inmersión.
+- **Código a revisar:** `src/audio/`, `src/app/sound_system.cpp`, `src/game/engine_sounds.cpp` y política Android de reproducción/interrupciones. No afirmar soporte de bandas sonoras externas sin probarlo.
+- **Pruebas:** no impedir escuchar contactos acústicos; funcionamiento con auriculares, interrupciones Android, volumen y consumo; sin alterar la simulación.
+- **Prioridad/estado/release:** P2 · Idea, no implementada · Sin asignar.
 
 ### Representación del mar y vistas exteriores
 
@@ -336,6 +348,7 @@
 | 2026-12-17 | Investigar la ausencia visual de aeronaves (VIS-010) antes de rediseñar sprites; mantener filtros de avistamiento y no revelar contactos no detectados. |
 | 2026-12-17 | Explorar una estación de escucha (UX-009) que reinterprete los contactos acústicos existentes sin alterar detección; camarote como hub narrativo (CAR-010), condicionado a funcionalidades reales de carrera. |
 | 2026-12-18 | IA enemiga: primero medir búsqueda, ataques y reacción de convoyes ya existentes; evitar enemigos omniscientes, cambios a Classic o aumentos indiscriminados de agresividad. |
+| 2026-12-18 | Explorar música ambiental inspirada en la atmósfera de *La caza del Octubre Rojo* (AUD-001); la BSO comercial no se incluirá en una APK pública sin licencia. |
 
 ## 6. Registro de releases (pendiente de planificación)
 
