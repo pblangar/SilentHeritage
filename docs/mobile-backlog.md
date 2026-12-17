@@ -41,6 +41,7 @@
 | UX-006 | UX | Afinar mando táctil de rumbo, timón, profundidad y telégrafo | P2 | Idea / revisión sobre controles precisos existentes | Por decidir |
 | UX-007 | UX | Lupa de precisión para anotaciones y waypoints del mapa | P2 | Idea | Por decidir |
 | UX-008 | UX | Acceso ergonómico a compresión temporal | P2 | Idea | Por decidir |
+| UX-009 | UX | Estación de escucha / hidrófonos con rumbos acústicos y registros de contacto | P1 | Idea técnica; requiere prototipo y revisión UX | Por decidir |
 | VIS-001 | VIS | Estados de mar 0/1/2 visualmente reconocibles | P1 | Por investigar / prototipo | Por decidir |
 | VIS-002 | VIS | Oleaje visible, espuma y crestas sin cambiar física | P1 | Por investigar | Por decidir |
 | VIS-003 | VIS | Verificar y mejorar ocultación de buques por horizonte y oleaje | P1 | Por investigar; distinguir efectos | Por decidir |
@@ -60,6 +61,7 @@
 | CAR-007 | CAR | Eventos de carrera de tripulación y decisiones de personal | P2 | Idea / requiere reglas y datos | Por decidir |
 | CAR-008 | CAR | Objetivos de patrulla más variados y consecuencias | P2 | Idea / analizar misiones ya existentes | Por decidir |
 | CAR-009 | CAR | Contexto de guerra del Pacífico que evoluciona con el calendario | P2 | Idea | Por decidir |
+| CAR-010 | CAR | Camarote del capitán como espacio narrativo y centro de carrera | P2 | Propuesta conceptual, condicionada a otras funciones | Por decidir |
 | SIM-001 | SIM | Persistencia de consecuencias en el mundo de campaña | P3 | Exploratorio / cambio mayor | Sin asignar |
 | AND-001 | AND | Guardado, carga y reanudación robustos en Android | P1 | Idea / auditoría | Por decidir |
 | AND-002 | AND | Legibilidad y compatibilidad con pantallas/resoluciones | P2 | Idea | Por decidir |
@@ -101,6 +103,16 @@
 - Evaluar precisión y consistencia de ajustes de rumbo/timón/profundidad; evitar duplicar funcionalidad que ya aporta `DialScrubber`.
 - Estudiar lupa temporal del mapa **solo si** el cursor relativo no proporciona suficiente precisión.
 - Mejorar accesibilidad de compresión temporal sin crear un HUD persistente que perjudique la inmersión.
+
+#### UX-009 — Estación de escucha / hidrófonos
+- **Problema:** actualmente el jugador recibe señales/rumbos acústicos dibujados directamente sobre la carta de navegación, sin una estación de sonar/hidrófonos para interpretar los contactos.
+- **Código constatado:** `src/sim/sonar.cpp` calcula escucha pasiva, mensajes de hélices (#41/#42), rumbos relativos y pings; `src/game/stations/chart.cpp::draw_sound_bearings` pinta esos rumbos en el mapa. `src/game/station.h` enumera las 11 estaciones existentes (no hay sonar). Radar ya dispone de pantalla propia; no confundirlo con hidrófonos.
+- **Objetivo de experiencia:** una estación de escucha coherente con un submarino estadounidense de la época, que permita consultar contactos por rumbo relativo/absoluto, clase de sonido y hora de última escucha; opcionalmente tomar marcaciones y enviarlas a la carta como anotaciones, sin proporcionar distancia exacta obtenida de datos internos de simulación.
+- **Diseño incremental:** 1) auditoría del origen, duración y fiabilidad de datos acústicos y presentación de chart; 2) prototipo de consola Extended que use los contactos **ya conocidos** (sin nuevos cálculos de detección); 3) integración en navegación entre estaciones y controles táctiles; 4) evaluar registro de marcaciones históricas o triangulación manual solo si los datos y reglas lo permiten.
+- **Decisión pendiente:** mantener señales de contacto acústico automáticas como reporte del operador (posiblemente con opción), o desplazarlas parcialmente a la estación para ganar inmersión; evitar obligar al usuario a gestionar cada contacto manualmente.
+- **Riesgos:** `StationId` / `kStationCount` / mapeo SH.EXE de 11 estaciones, guardados, accesos del CONN, ubicación gráfica de una estación nueva y derechos de recursos originales; considerar página secundaria de estación existente antes de añadir ID nuevo. No reutilizar la consola radar como si fuese sonar.
+- **Aceptación:** lectura de rumbos correcta frente a heading del jugador; actualización y caducidad de contactos sin filtrar información no detectada; funcionamiento de sensores, IA, audio, chart y guardados intacto; experiencia táctil S23 validada.
+- **Prioridad/estado/release:** P1 · Idea técnica, no implementada · Sin asignar.
 
 ### Representación del mar y vistas exteriores
 
@@ -228,7 +240,15 @@
 - Segunda etapa (opcional): eventos de campaña que condicionan futuras operaciones.
 - Diferenciar claramente datos históricos, información conocida por el jugador y eventos inventados para la ficción.
 
-#### SIM-001 — Persistencia real del mundo de guerra [EXPLORATORIO]
+##### CAR-010 — Camarote del capitán como centro narrativo de carrera
+- **Problema:** el camarote aporta actualmente poca utilidad y se percibe como una sala decorativa.
+- **Propuesta:** integrar progresivamente diario de guerra (CAR-001), cartas y órdenes (CAR-005), medallas y distinciones (CAR-002/003), roster de oficiales (CAR-006), y solicitudes existentes, con objetos interactivos en escritorio, pared o archivador.
+- **Principio:** preservar la inmersión de recorrer estaciones; no convertir la estancia en HUD universal de rumbo, velocidad, profundidad o estado de combate, ni añadir microgestión constante.
+- **Implementación por fases:** (1) accesos funcionales reutilizando pantalla y hotspots existentes; (2) pequeños elementos visuales persistentes reflejando logros; (3) decisiones de carrera únicamente cuando los sistemas subyacentes estén implementados.
+- **Código a revisar:** `src/game/stations/cabin.cpp`, `src/game/stations/conn.cpp` y navegación/guardado de carrera; recursos originales obligatorios como referencia y derechos independientes.
+- **Prioridad/estado/release:** P2 · Propuesta conceptual dependiente de CAR-001/003/005/006 · Sin asignar.
+
+### SIM-001 — Persistencia real del mundo de guerra [EXPLORATORIO]
 - Posible consecuencia a largo plazo de convoyes interceptados, bases, actividad enemiga y resultados de patrulla.
 - Exige estudiar generación de encuentros, IA y guardado de campaña; **no** asumir que cabe como extensión menor de UI.
 - Posponer hasta validar War Diary, challenges y progresión de puerto.
@@ -273,6 +293,7 @@
 | 2026-12-17 | No fijar todavía asignación de features a releases: backlog primero, planificación después. |
 | 2026-12-17 | Estudiar cielo (VIS-008) y terreno/costas (VIS-009) por mejoras graduales de render sin cambiar visibilidad, geometría navegable ni simulación. |
 | 2026-12-17 | Investigar la ausencia visual de aeronaves (VIS-010) antes de rediseñar sprites; mantener filtros de avistamiento y no revelar contactos no detectados. |
+| 2026-12-17 | Explorar una estación de escucha (UX-009) que reinterprete los contactos acústicos existentes sin alterar detección; camarote como hub narrativo (CAR-010), condicionado a funcionalidades reales de carrera. |
 
 ## 6. Registro de releases (pendiente de planificación)
 
