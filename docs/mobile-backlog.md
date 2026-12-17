@@ -63,6 +63,11 @@
 | CAR-009 | CAR | Contexto de guerra del Pacífico que evoluciona con el calendario | P2 | Idea | Por decidir |
 | CAR-010 | CAR | Camarote del capitán como espacio narrativo y centro de carrera | P2 | Propuesta conceptual, condicionada a otras funciones | Por decidir |
 | SIM-001 | SIM | Persistencia de consecuencias en el mundo de campaña | P3 | Exploratorio / cambio mayor | Sin asignar |
+| SIM-002 | SIM | Búsqueda antisubmarina de escoltas basada en incertidumbre y datos del contacto | P1 | Investigación / evaluación comparativa | Por decidir |
+| SIM-003 | SIM | Respuestas de mercantes y convoyes más creíbles y variadas | P2 | Investigación | Por decidir |
+| SIM-004 | SIM | Decisiones de ataque con cargas y abandono de persecución | P1 | Investigación / balance | Por decidir |
+| SIM-005 | SIM | Coordinación acotada de escoltas, convoyes y aviones | P2 | Exploratorio / investigar comunicaciones | Por decidir |
+| SIM-006 | SIM | Variación de comportamiento enemigo por calidad, equipo y periodo | P2 | Investigación histórica y técnica | Por decidir |
 | AND-001 | AND | Guardado, carga y reanudación robustos en Android | P1 | Idea / auditoría | Por decidir |
 | AND-002 | AND | Legibilidad y compatibilidad con pantallas/resoluciones | P2 | Idea | Por decidir |
 | AND-003 | AND | Rendimiento, consumo y gestión de interrupciones | P2 | Idea | Por decidir |
@@ -253,6 +258,42 @@
 - Exige estudiar generación de encuentros, IA y guardado de campaña; **no** asumir que cabe como extensión menor de UI.
 - Posponer hasta validar War Diary, challenges y progresión de puerto.
 
+### Inteligencia enemiga — investigación y mejoras incrementales
+
+**Diagnóstico inicial de `main` (2026-12-18):** `src/sim/ai_ship.h/.cpp` ya contienen 23 estados de IA naval: persecución, investigación, búsqueda, ataque, lanzamiento de cargas, reagrupación y evasión. Hay zigzag de convoyes, breakaway de mercantes y manejo de contactos. `src/sim/sonar.cpp` modela ecos activos/pasivos con mar, ruido y tripulación; `src/sim/aircraft.cpp` contiene patrulla y ataques. Existen `tests/sim_ai_test.cpp` y `tests/sim_air_test.cpp`. Son capacidades ya existentes, **no funcionalidades nuevas por implementar**.
+
+#### SIM-002 — Búsqueda de escoltas basada en contacto e incertidumbre
+- **Objetivo:** tácticas de investigación y búsqueda plausibles, sin acceso a la posición real de un submarino no detectado; búsqueda alrededor de datum y sus últimas estimaciones, condicionada por calidad/antigüedad del contacto.
+- **Auditar:** modos `kHunt`, `kSearch`, `kInvestigate`, `kCircleSearch`, actualización de `ShipAiContact`, difusión entre unidades, uso de sonares y sectores ciegos.
+- **Prueba:** escenarios repetibles con igual semilla y diferentes velocidades/profundidades/baffles; comparar tiempo de reacquisición, trayectorias y tasa de supervivencia con original.
+- **Prioridad/estado/release:** P1 · Investigación, sin cambios implementados · Sin asignar.
+
+#### SIM-003 — Evasión y protección de convoyes
+- **Objetivo:** respuesta táctica variada a avistamientos, torpedos y barcos alcanzados sin ruptura artificial de formaciones o telepatía entre buques.
+- **Auditar:** planes zigzag y breakaway que ya existen, alertas, escoltas que abandonan formación, retorno de escoltas y transferencia de mando del convoy.
+- **Pruebas:** escolta presente/ausente, ataque frontal/lateral, convoy nocturno y múltiples blancos; sin encallamientos ni loops de navegación.
+- **Prioridad/estado/release:** P2 · Investigación · Sin asignar.
+
+#### SIM-004 — Ataques antisubmarinos y abandono
+- **Objetivo:** que lanzamiento de cargas, reataque, profundidades estimadas y desistimiento respondan al estado del contacto y las capacidades del escolta; evitar ataques mecánicos o precisión omnisciente.
+- **Auditar:** `depth_charge_run`, `kAttackRun`, `kOpening`, `kReturn`, estimación de profundidad, munición y búsqueda tras pérdida de contacto, sin destruir el equilibrio.
+- **Pruebas:** ataques con contacto firme, perdido o falso; limitación de munición, cambios de profundidad y distractores. Registrar y comparar métricas con base `main`.
+- **Prioridad/estado/release:** P1 · Investigación y balance · Sin asignar.
+
+#### SIM-005 — Coordinación realista de fuerzas enemigas
+- **Objetivo:** evaluar la transmisión plausible de alertas entre escoltas/convoyes y posible intervención aérea, respetando conocimiento local, radio, condiciones y distancias.
+- **Auditar:** `broadcast_contact`, `contact_group`, alertas y `aircraft.cpp`; distinguir mecanismos actuales de comportamientos no existentes.
+- **Riesgos:** coordinación excesiva vuelve al enemigo omnisciente y cambia muy fuertemente la dificultad.
+- **Prioridad/estado/release:** P2 · Exploratorio · Sin asignar.
+
+#### SIM-006 — Doctrina, calidad y periodo
+- **Objetivo:** diversidad perceptible y plausible por unidad, entrenamiento, equipamiento y calendario de guerra, sin atributos arbitrarios ni homogeneización.
+- **Auditar:** parámetros de tripulación/clase, rangos de sonar, generación de fuerzas, disponibilidad histórica y ajustes de dificultad actuales.
+- **Prueba:** mismo encuentro contra distintos tipos y niveles, sin introducir capacidades históricamente anacrónicas.
+- **Prioridad/estado/release:** P2 · Investigación · Sin asignar.
+
+**Regla de desarrollo IA:** no incorporar ML/LLM como controlador operativo; empezar por instrumentar trazas de estados, registrar semilla y escenarios de referencia, hacer una modificación acotada por vez y comparar dificultad, coherencia, rendimiento, guardado/carga y regresión en Classic. Cualquier nueva regla, Extended-only y controlada por configuración, evitando introducir nuevos campos en `ROSTER<n>.SAV` sin plan de compatibilidad.
+
 ### Plataforma, QA y publicación
 
 #### AND-001 — Persistencia y reanudación Android
@@ -294,6 +335,8 @@
 | 2026-12-17 | Estudiar cielo (VIS-008) y terreno/costas (VIS-009) por mejoras graduales de render sin cambiar visibilidad, geometría navegable ni simulación. |
 | 2026-12-17 | Investigar la ausencia visual de aeronaves (VIS-010) antes de rediseñar sprites; mantener filtros de avistamiento y no revelar contactos no detectados. |
 | 2026-12-17 | Explorar una estación de escucha (UX-009) que reinterprete los contactos acústicos existentes sin alterar detección; camarote como hub narrativo (CAR-010), condicionado a funcionalidades reales de carrera. |
+
+| 2026-12-18 | IA enemiga: primero medir búsqueda, ataques y reacción de convoyes ya existentes; evitar enemigos omniscientes, cambios a Classic o aumentos indiscriminados de agresividad. |
 
 ## 6. Registro de releases (pendiente de planificación)
 
