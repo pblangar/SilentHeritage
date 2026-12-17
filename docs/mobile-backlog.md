@@ -1,0 +1,274 @@
+# Silent Heritage Mobile — Backlog de mejoras
+
+> **Documento vivo** · Última revisión: **17 de diciembre de 2026** · Repositorio de trabajo: [pblangar/SilentHeritage](https://github.com/pblangar/SilentHeritage) · Rama estable: `main`.
+>
+> **Propósito:** registrar ideas, problemas, decisiones y criterios de aceptación. **No** es un plan cerrado de releases. Cada mejora se asignará a una versión cuando se conozca su alcance, dependencia y resultado de pruebas.
+
+## 1. Convenciones y forma de trabajo
+
+**Estados:** `Idea` → `Por investigar` → `Definido` → `En desarrollo` → `APK disponible` → `Validación en S23` → `Aceptado` → `Integrado`. También `Aplazado` o `Descartado`.
+
+**Prioridades orientativas:** `P0` bloqueante / corregir de inmediato; `P1` mejora muy valiosa o ampliamente utilizada; `P2` conveniente; `P3` exploratoria. **No son fechas ni compromisos de release.**
+
+**Categorías:** `UX` controles y ergonomía; `VIS` representación visual; `CAR` carrera y progresión; `SIM` simulación; `AND` plataforma Android; `PUB` publicación y derechos; `QA` calidad y versiones.
+
+**Reglas:**
+1. Inspeccionar código y recursos antes de diseñar cambios.
+2. Implementaciones pequeñas, comprobables, reversibles y en rama de desarrollo.
+3. Compilar APK mediante GitHub Actions (`.github/workflows/build-extended-apk.yml`) y probar en Galaxy S23 antes de aceptar.
+4. No mezclar correcciones táctiles con grandes cambios de carrera o renderizado.
+5. Mantener el comportamiento Classic y la compatibilidad con partidas guardadas siempre que sea posible.
+6. No cambiar física, detección, balística, IA o reglas de campaña como efecto colateral de un cambio puramente visual.
+7. Los activos originales de Silent Hunter están sujetos a derechos independientes del código MIT: no redistribuirlos sin autorización.
+
+### Estado técnico constatado al crear este archivo
+
+- `main`: `799cbe07d5d8baf199251006ce26e64b6bab096e`.
+- `feature/mobile-touch-plotter`: `7abbd27eeccd30157184861141c8c9d44224e6e1`.
+- GitHub Actions **completado con éxito** para esa rama: [run 50085937518](https://github.com/pblangar/SilentHeritage/actions/runs/50085937518).
+- No se detectaron nuevos commits ni evidencia de que el paquete de ajustes **V0.1a.3** se haya integrado. Las etiquetas V0.1a.* utilizadas en las conversaciones son identificadores de trabajo, **no se presuponen tags oficiales**.
+- Según la prueba comunicada por el usuario, el **cursor relativo y CLICK invisible** de la iteración anterior funcionaron satisfactoriamente en S23; conviene conservar pruebas de regresión.
+
+## 2. Vista general del backlog
+
+| ID | Área | Mejora / resultado esperado | Prio. | Estado | Release |
+|---|---|---|---|---|---|
+| UX-001 | UX | Cursor relativo y botón CLICK virtual para trazado de mapa | P1 | **Validado por usuario** en rama experimental; pendiente integración estable | Por decidir |
+| UX-002 | UX | Toque directo sobre botones de CHART TOOLS | P1 | Definido, pendiente de desarrollo/verificación | Por decidir |
+| UX-003 | UX | Ampliación de zona CLICK inferior izquierda | P1 | Definido, pendiente de desarrollo/verificación | Por decidir |
+| UX-004 | UX | Botones de salida/regreso al puente con toque absoluto | P1 | Definido, pendiente de desarrollo/verificación | Por decidir |
+| UX-005 | UX | Reloj de velocidad táctil con aguja amarilla y órdenes existentes de telégrafo | P1 | Definido conceptualmente; requiere análisis de correspondencia | Por decidir |
+| UX-006 | UX | Afinar mando táctil de rumbo, timón, profundidad y telégrafo | P2 | Idea / revisión sobre controles precisos existentes | Por decidir |
+| UX-007 | UX | Lupa de precisión para anotaciones y waypoints del mapa | P2 | Idea | Por decidir |
+| UX-008 | UX | Acceso ergonómico a compresión temporal | P2 | Idea | Por decidir |
+| VIS-001 | VIS | Estados de mar 0/1/2 visualmente reconocibles | P1 | Por investigar / prototipo | Por decidir |
+| VIS-002 | VIS | Oleaje visible, espuma y crestas sin cambiar física | P1 | Por investigar | Por decidir |
+| VIS-003 | VIS | Verificar y mejorar ocultación de buques por horizonte y oleaje | P1 | Por investigar; distinguir efectos | Por decidir |
+| VIS-004 | VIS | Movimiento de vista asociado a mar, coherente con instrumentos | P2 | Por investigar | Por decidir |
+| VIS-005 | VIS | Periscopio panorámico sin distorsión ni errores angulares | P1 | Idea técnica prioritaria; requiere estudio | Por decidir |
+| VIS-006 | VIS | Mejoras de terreno, barcos, niebla e iluminación | P2 | Idea | Por decidir |
+| VIS-007 | VIS | Sala principal panorámica conservando píxeles originales | P3 | **Aplazado**: escaso retorno jugable | Sin asignar |
+| CAR-001 | CAR | War Diary: diario persistente de patrullas | P1 | Propuesta técnica | Por decidir |
+| CAR-002 | CAR | Distinciones / challenges verificables y coleccionables | P1 | Propuesta de diseño | Por decidir |
+| CAR-003 | CAR | Vitrina de condecoraciones oficiales + distinciones | P1 | Propuesta de diseño | Por decidir |
+| CAR-004 | CAR | Hall of Honor: legado entre carreras | P2 | Idea | Por decidir |
+| CAR-005 | CAR | Alto mando reactivo: informes, reconocimientos y respuestas a solicitudes | P1 | Propuesta de diseño | Por decidir |
+| CAR-006 | CAR | Tripulación persistente ligera: oficiales clave con identidad e historial | P2 | Propuesta de diseño; alto riesgo de sobrealcance | Por decidir |
+| CAR-007 | CAR | Eventos de carrera de tripulación y decisiones de personal | P2 | Idea / requiere reglas y datos | Por decidir |
+| CAR-008 | CAR | Objetivos de patrulla más variados y consecuencias | P2 | Idea / analizar misiones ya existentes | Por decidir |
+| CAR-009 | CAR | Contexto de guerra del Pacífico que evoluciona con el calendario | P2 | Idea | Por decidir |
+| SIM-001 | SIM | Persistencia de consecuencias en el mundo de campaña | P3 | Exploratorio / cambio mayor | Sin asignar |
+| AND-001 | AND | Guardado, carga y reanudación robustos en Android | P1 | Idea / auditoría | Por decidir |
+| AND-002 | AND | Legibilidad y compatibilidad con pantallas/resoluciones | P2 | Idea | Por decidir |
+| AND-003 | AND | Rendimiento, consumo y gestión de interrupciones | P2 | Idea | Por decidir |
+| QA-001 | QA | Matriz de regresión por estaciones, controles y partidas | P1 | Pendiente de formalización | Por decidir |
+| PUB-001 | PUB | Separación legal de motor y recursos originales para posible Google Play | P1 antes de publicar | Pendiente | Sin asignar |
+
+## 3. Fichas de mejoras
+
+### Controles táctiles y mapa
+
+#### UX-001 — Cursor relativo de precisión en el mapa
+- **Objetivo:** usar el dedo como touchpad relativo, apuntar con cursor persistente y operar con botón `CLICK` invisible en la esquina inferior izquierda, incluidas pulsaciones sostenidas para dibujar.
+- **Alcance actual:** CHART TOOLS / PLOT COURSE; conserva gesto de zoom/pan de dos dedos fuera de CLICK y distingue cursor en mapa y paneles.
+- **Criterio de aceptación:** trazar con lápiz, situar waypoints, cambiar herramientas y navegar sin clics fantasma, en S23; no afectar Classic ni ratón físico.
+- **Estado:** implementado en rama de trabajo y valorado positivamente por el usuario; pendiente de integración estable y regresión formal.
+
+#### UX-002 — Toque sobre herramienta del panel
+- **Problema:** cambiar la herramienta requiere pulsar CLICK izquierdo incluso si el cursor está sobre CHART TOOLS.
+- **Solución:** toque breve del dedo derecho sobre botón del panel = clic; arrastre = movimiento relativo; fuera del panel el toque no crea marcas accidentales.
+- **Pruebas:** umbral tap/drag, cambio de herramienta, mapa sin pulsaciones no deseadas, trazado con CLICK.
+
+#### UX-003 — Zona CLICK más cómoda
+- **Solución:** ampliar zona inferior izquierda (orientación inicial: ~50 % de dimensión adicional, ajustable por pruebas).
+- **Pruebas:** no solapa otras acciones, mantiene zoom y pan multitáctil, confortable con pulgar izquierdo.
+
+#### UX-004 — Salida inmediata de herramientas
+- **Solución:** botones inferiores derechos para volver al puente detectan toque absoluto, prioritario sobre cursor relativo.
+- **Pruebas:** salir con cursor en cualquier posición; limpiar estado de touchpad y pulsaciones pendientes; evitar clic fantasma al abandonar.
+
+#### UX-005 — Reloj de velocidad con aguja amarilla
+- **Decisión confirmada:** **mantener estrictamente la lógica del telégrafo**, sin permitir objetivos arbitrarios en nudos ni autopiloto de velocidad.
+- **Objetivo:** pulsar y deslizar sobre el reloj para seleccionar visualmente **una de las órdenes de máquinas existentes**; la aguja amarilla previsualiza la orden y al soltar se confirma la orden de telégrafo correspondiente.
+- **Precaución:** el reloj de velocidad actualmente es **solo lectura** (`NavPanel`, `controls_[3]`); su aguja de velocidad real no debe confundirse con una orden de nudos exacta. Investigar cómo representar cada régimen de telégrafo sobre la escala sin asignar velocidades ficticias; si el reloj no permite una correspondencia fiable, optar por una selección radial de órdenes claramente etiquetadas.
+- **Reutilización:** `src/game/stations/nav_panel.cpp`, `NeedleDial`, `draw_needle_dial`, `DialScrubber`, `PlayerSub::set_telegraph`.
+- **Pruebas:** órdenes discretas, marcha atrás/parada/silent running según existan, relación visual correcta, ausencia de cambios en físicas y Classic.
+
+#### UX-006/007/008 — Ergonomía adicional
+- Evaluar precisión y consistencia de ajustes de rumbo/timón/profundidad; evitar duplicar funcionalidad que ya aporta `DialScrubber`.
+- Estudiar lupa temporal del mapa **solo si** el cursor relativo no proporciona suficiente precisión.
+- Mejorar accesibilidad de compresión temporal sin crear un HUD persistente que perjudique la inmersión.
+
+### Representación del mar y vistas exteriores
+
+#### VIS-001 — Estado de mar perceptible
+- **Problema:** Calm/Moderate/Heavy no se diferencian suficientemente a simple vista pese a que el estado del mar tiene consecuencias en el juego.
+- **Código conocido:** `src/sim/weather.cpp` mantiene `sea_state` en `0, 1, 2`; `src/view/world_view.cpp` usa `sea_drift_step`; `src/view/backdrop.cpp` dibuja el plano de mar texturizado con `ART/SEA.PCC` y paletas `.ENV`.
+- **Solución incremental:** distinguir patrones de agua, intensidad de crestas, espuma y cadencia de animación para los tres estados sin sustituir el motor.
+- **Aceptación:** capturas y vídeos de **la misma escena** con estados 0/1/2 permiten identificarlos claramente sin un indicador numérico; coherente de día, noche y con niebla.
+- **Restricción:** sin cambios en velocidad, hidrodinámica, probabilidades, detección o balística.
+
+#### VIS-002 — Oleaje visible y espuma
+- Empezar por olas visuales cercanas y espuma, usando el renderizado y paletas existentes.
+- No incorporar geometría 3D de océano ni dependencias nuevas salvo que un prototipo demuestre que es imprescindible.
+- Comprobar coste en S23, especialmente con aceleración de tiempo.
+
+#### VIS-003 — Horizonte, hull-down y oclusión
+- **Hallazgo confirmado:** en `src/view/object_draw.cpp`, `draw_ship` aplica hundimiento aparente del casco por distancia (`hull_down_start_yards`/`hull_down_end_yards`) y recorte a la línea de flotación.
+- **Hipótesis del usuario:** en mar bravo los barcos lejanos parecen quedar detrás del mar.
+- **Pendiente:** comprobar si la diferencia entre estados procede de ese efecto, de la oscilación de cámara, de la visibilidad o de otro mecanismo. **No asumir** que `hull-down` depende de `sea_state`: no se ha demostrado.
+- **Prueba:** misma posición de barco y cámara, diferentes estados del mar; comparar capturas cuadro a cuadro, recortes y horizonte.
+- **Evolución opcional:** oclusión temporal por crestas de olas, calculada de modo compatible con observación, referencias angulares y silueta real del barco.
+
+#### VIS-004 — Movimiento coherente de cámara
+- Investigar el `bob` y `world_view_window` antes de aumentar la oscilación.
+- En el periscopio no desplazar marcadores y horizontes de forma inconsistente con la geometría de puntería.
+- Considerar opción de reducir balanceo visual por accesibilidad y confort.
+
+#### VIS-005 — Periscopio panorámico
+- Aprovechar anchura de Android sin estirar objetos ni modificar relaciones angulares.
+- Recalcular/validar coordenadas de interfaz, máscaras y marcadores; pruebas numéricas de rumbos y FOV en varias relaciones de aspecto.
+- Sin cambios en detección ni precisión de torpedos por el mero cambio de formato.
+
+#### VIS-006 — Barcos, terreno y condiciones atmosféricas
+- Mejorar progresivamente claridad de barcos, tierra, niebla, iluminación y mar conservando el lenguaje gráfico clásico.
+- Investigar los recursos, la profundidad de color y las limitaciones de paleta antes de elegir técnica.
+
+#### VIS-007 — Sala principal panorámica [APLAZADA]
+- Propuesta considerada, pero el usuario **no percibe suficiente mejora jugable** al extender los laterales.
+- **Decisión:** no priorizar ni añadir cuadros de instrumentos redundantes que eviten recorrer el submarino.
+- Si algún día se retoma: mantener **intactos los píxeles centrales** de `CONN.PCX`, adaptar `CONN.SHP`/hotspots con verificación pixel a pixel y justificar la utilidad real.
+
+### Carrera, progresión y coleccionismo (Career Enhanced)
+
+**Principio transversal:** mantener el tono de simulación histórica. La progresión debe dejar recuerdos, reconocimiento y decisiones; **no** introducir árboles de habilidades o bonificaciones mágicas que aumenten el daño o la precisión.
+
+#### CAR-001 — War Diary
+- Guardar cada patrulla completada con fecha, submarino, zona, duración, buques, tonelaje, daños, resultado y eventos **realmente registrados**.
+- Añadir una pantalla de historial consultable desde la base, sin sustituir informes originales.
+- **Fuente:** `career_patrol_flow.cpp` recibe `MissionResults` y agrega hundimientos; `career.h` conserva resumen e historial de hundimientos.
+- **Persistencia:** archivo auxiliar Extended versionado, aislado de `ROSTER<n>.SAV`; gestionar lectura sin archivo, borrado y backup/restauración.
+- **Aceptación:** no duplicar patrullas al recargar, historial visible tras cerrar/reabrir, carreras antiguas cargan normalmente y solo muestran datos antiguos realmente disponibles.
+
+#### CAR-002 — Challenges / distinciones
+- Crear **distinciones de carrera** (diferentes de las medallas oficiales) por logros verificables.
+- Categorías iniciales: combate, supervivencia, navegación, operaciones especiales y trayectoria.
+- Ejemplos conceptuales: **First Blood** (primer hundimiento), **Silent Hunter** (patrulla con hundimientos y sin daño), **Against All Odds** (regresar tras daños críticos), **Master Navigator** (varias patrullas con realismo de navegación); **definir condiciones precisas** antes de codificar.
+- Alcance inicial sugerido: 10–15 desafíos comprobables con telemetría existente; catálogo ampliable a 25–40 después.
+- **No** crear desafíos imposibles de verificar o fácilmente explotables cambiando realismo al final.
+- Guardar ID estable, fecha, patrulla y nivel; evitar premios duplicados y mantener compatibilidad futura.
+
+#### CAR-003 — Vitrina de medallas y distinciones
+- Pantalla `DECORATIONS & DISTINCTIONS` desde `VIEW CAREER`.
+- Mostrar por separado medallas oficiales ya concedidas y nuevos challenges, con detalles de obtención y elementos bloqueados/pendientes.
+- Preservar criterios originales de Bronze Star, Silver Star, Navy Cross, DSM, Medal of Honor y citaciones; no conceder condecoraciones reales por logros inventados.
+- Diseño acorde al juego: expediente/estuche militar, navegación táctil sencilla y buena legibilidad.
+
+#### CAR-004 — Hall of Honor
+- Colección **global del jugador** separada del expediente de cada comandante: conserva distinciones obtenidas entre carreras, incluso tras la muerte del personaje.
+- La carrera individual conserva su propio historial y premios.
+- Definir política de importación, reinicio/backup y evitar mezclas entre perfiles o instalaciones.
+
+#### CAR-005 — Alto mando y reputación
+- Dar visibilidad y narrativa a eventos existentes: ascensos, nuevas unidades, transferencias, equipamiento, cartas de advertencia y solicitudes `REQUESTS`.
+- Explicar por qué una solicitud se concede/rechaza y qué posibilidad se abre; **no** crear sistema de reputación numérico hasta comprobar si las reglas actuales cubren la necesidad.
+- Referencias: `career_rules.cpp`, `career_requests.cpp`, `career_letters.cpp` y flujo de puerto.
+- Las consecuencias deben seguir siendo las que computa el motor, salvo evolución diseñada explícitamente.
+
+#### CAR-006 — Tripulación persistente ligera
+- **Visión:** 5–6 personas clave, con nombre, rol, experiencia cualitativa (Green/Trained/Experienced/Veteran), estado e historial; el resto de la dotación sigue agregado.
+- Posibles puestos: segundo comandante, sonar, máquinas, torpedos, navegación y radio.
+- Integrar `CREW ROSTER` en el puerto, sin minijuego obligatorio ni gestión de 50 marineros.
+- **Código existente:** resultado de misión con `crew` agregado y mensajes `CrewReport`, pero no se ha identificado un roster persistente individual.
+- Primera fase **narrativa**; no multiplicadores arbitrarios de detección, precisión o reparación.
+- Persistencia propia Extended; definir qué ocurre al cambiar de submarino.
+
+#### CAR-007 — Acontecimientos y decisiones de tripulación
+- Traslados, reemplazos, condecoraciones/reconocimientos y, solo si hay soporte suficiente, heridas o bajas.
+- Eventos justificados por datos y reglas, no generados por texto que contradiga la simulación.
+- Algunas decisiones desde puerto: solicitar retención de un veterano, aceptar sustituto o mantener parte de la tripulación al cambiar de barco.
+- No añadir acciones obligatorias cada patrulla.
+
+#### CAR-008 — Operaciones más variadas
+- Analizar primero las misiones de rescate, reconocimiento y patrulla que ya soporta el juego; presentar objetivos y resultados con mayor continuidad.
+- Considerar objetivos secundarios opcionales que introduzcan verdaderos dilemas de riesgo, combustible, torpedos y exposición.
+- No premiar solo tonelaje hundido.
+
+#### CAR-009 — Una guerra que progresa
+- Primera etapa: contexto histórico y boletines del Pacífico acordes con fecha y zona, cambios en recursos y amenazas ya modeladas.
+- Segunda etapa (opcional): eventos de campaña que condicionan futuras operaciones.
+- Diferenciar claramente datos históricos, información conocida por el jugador y eventos inventados para la ficción.
+
+#### SIM-001 — Persistencia real del mundo de guerra [EXPLORATORIO]
+- Posible consecuencia a largo plazo de convoyes interceptados, bases, actividad enemiga y resultados de patrulla.
+- Exige estudiar generación de encuentros, IA y guardado de campaña; **no** asumir que cabe como extensión menor de UI.
+- Posponer hasta validar War Diary, challenges y progresión de puerto.
+
+### Plataforma, QA y publicación
+
+#### AND-001 — Persistencia y reanudación Android
+- Verificar guardado/carga después de suspensión, cierre, actualización de APK y falta de recursos; proteger partidas antes de instalar builds con firma diferente.
+
+#### AND-002 — Resoluciones y legibilidad
+- Pruebas en S23 y posteriormente otras relaciones de aspecto/tabletas; textos y objetivos táctiles legibles sin quitar inmersión.
+
+#### AND-003 — Rendimiento y batería
+- Medir consumo y frames en mar, estaciones y compresión temporal; evitar renderizado caro que no sea necesario cuando se está en una estación estática.
+
+#### QA-001 — Regresión y aceptación
+- Checklist mínima por release: Chart Tools, Plot Course, multitouch, ratón, controles de navegación, puente, periscopio, guardado/carga, carrera y Classic.
+- Conservar SHA, run de GitHub Actions, APK, pruebas automatizadas y resultado de instalación en S23.
+
+#### PUB-001 — Distribución
+- El código del motor es MIT, pero los recursos de Silent Hunter tienen derechos independientes.
+- Antes de publicar en Google Play, separar motor/recursos, verificar licencias y atribuciones, dependencias, obligaciones de la plataforma, firma y política de distribución.
+
+## 4. Dependencias y orden sugerido de exploración (no releases)
+
+1. **Cerrar controles táctiles**: UX-002 → UX-003 → UX-004 → UX-005; validar sobre UX-001.
+2. **Prototipo visual comparativo del mar**: VIS-001 + investigar VIS-003; luego VIS-002/VIS-004 si aportan valor.
+3. **Progresión de carrera de bajo riesgo**: CAR-001 (historial) → CAR-002/CAR-003 (desafíos y colección) → CAR-005 (alto mando).
+4. **Progresión profunda**: CAR-006/CAR-007 (tripulación), CAR-008/CAR-009 (operaciones/guerra), evaluar SIM-001 más adelante.
+5. **Periscopio**: VIS-005 se puede estudiar en paralelo con la línea visual, con pruebas geométricas específicas.
+
+## 5. Registro de decisiones
+
+| Fecha | Decisión |
+|---|---|
+| 2026-12-17 | Mantener el cursor relativo y CLICK virtual como base de precisión del mapa; tres fixes pendientes de toque directo, área CLICK y salida absoluta. |
+| 2026-12-17 | El reloj de velocidad **no** debe ordenar un número arbitrario de nudos: debe seleccionar las **órdenes existentes del telégrafo** mediante una interacción visual más cómoda. |
+| 2026-12-17 | **Aplazar la sala principal panorámica**: aumentar anchura o poner dashboards redundantes no justifica la pérdida de inmersión al recorrer estaciones. |
+| 2026-12-17 | Career Enhanced debe aportar memoria, desafíos coleccionables, reconocimiento y consecuencias; evitar gamificación superficial. |
+| 2026-12-17 | Tripulación persistente: pocos oficiales y mínima microgestión; efectos sobre simulación únicamente tras diseño y validación específica. |
+| 2026-12-17 | Priorizar que los tres estados del mar sean distinguibles; investigar primero render actual, oclusión/horizonte y oscilación sin asumir su relación causal. |
+| 2026-12-17 | No fijar todavía asignación de features a releases: backlog primero, planificación después. |
+
+## 6. Registro de releases (pendiente de planificación)
+
+| Release | Rama/commit | Alcance (IDs) | APK/Actions | Pruebas S23 | Estado |
+|---|---|---|---|---|---|
+| Iteración experimental del plotter | `feature/mobile-touch-plotter` / `7abbd27e` | UX-001 | [Actions 50085937518](https://github.com/pblangar/SilentHeritage/actions/runs/50085937518) | Éxito comunicado por usuario, sin acta de QA formal | No integrado en `main` |
+| Próxima release | Por decidir | Por decidir | — | — | Sin planificar |
+
+## 7. Plantilla para nuevas ideas
+
+```markdown
+### [ID] — Título
+- **Problema / oportunidad:**
+- **Experiencia deseada:**
+- **Alcance y exclusiones:**
+- **Código o recursos relacionados:**
+- **Hipótesis a verificar:**
+- **Criterios de aceptación:**
+- **Pruebas / riesgos / compatibilidad:**
+- **Prioridad:** P1/P2/P3
+- **Estado:** Idea/Por investigar/Definido/En desarrollo/...
+- **Release:** Sin asignar
+```
+
+## 8. Cómo mantenerlo actualizado
+
+- Archivo recomendado en el repositorio: `docs/mobile-backlog.md` (nombre editable).
+- Tras cada sesión: añadir ideas y decisiones; no cambiar `Estado` a «Integrado» sin confirmar commit en `main`.
+- Al abrir una rama o tarea Codex: vincular IDs de backlog, commit y pruebas. Al cerrar: actualizar criterios, estado y lecciones aprendidas.
+- Asignar IDs a releases **solo al planificarlas**, no al capturar ideas.
