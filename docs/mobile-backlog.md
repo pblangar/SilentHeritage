@@ -335,7 +335,6 @@
 | 2026-12-17 | Estudiar cielo (VIS-008) y terreno/costas (VIS-009) por mejoras graduales de render sin cambiar visibilidad, geometría navegable ni simulación. |
 | 2026-12-17 | Investigar la ausencia visual de aeronaves (VIS-010) antes de rediseñar sprites; mantener filtros de avistamiento y no revelar contactos no detectados. |
 | 2026-12-17 | Explorar una estación de escucha (UX-009) que reinterprete los contactos acústicos existentes sin alterar detección; camarote como hub narrativo (CAR-010), condicionado a funcionalidades reales de carrera. |
-
 | 2026-12-18 | IA enemiga: primero medir búsqueda, ataques y reacción de convoyes ya existentes; evitar enemigos omniscientes, cambios a Classic o aumentos indiscriminados de agresividad. |
 
 ## 6. Registro de releases (pendiente de planificación)
