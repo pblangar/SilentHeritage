@@ -52,6 +52,7 @@
 | VIS-008 | VIS | Cielo: nubes, amaneceres, iluminación y atmósfera | P2 | Por investigar | Por decidir |
 | VIS-009 | VIS | Costas y terreno: texturas, sombreado y bruma | P2 | Por investigar | Por decidir |
 | VIS-010 | VIS | Aviones invisibles o poco legibles en vistas exteriores móviles | P1 | Incidencia por diagnosticar | Por decidir |
+| VIS-011 | VIS | Identidad visual del submarino del jugador según clase/modelo | P2 | Limitación confirmada en vistas compartidas; requiere diseño | Por decidir |
 | VIS-007 | VIS | Sala principal panorámica conservando píxeles originales | P3 | **Aplazado**: escaso retorno jugable | Sin asignar |
 | CAR-001 | CAR | War Diary: diario persistente de patrullas | P1 | Propuesta técnica | Por decidir |
 | CAR-002 | CAR | Distinciones / challenges verificables y coleccionables | P1 | Propuesta de diseño | Por decidir |
@@ -191,6 +192,16 @@
 - **Aceptación:** avión conocido y avistado visible en capturas reproducibles y en Galaxy S23 a distancias pertinentes; no visible antes de avistamiento; referencias de posición y tamaño consistentes; no regresiones en Classic/periscopio ni pérdida sustancial de FPS.
 - **Pruebas:** ampliar `tests/airview_test.cpp` con aserciones visuales/píxeles según distancia y fondos claros/oscuros; APK de prueba mediante GitHub Actions y verificación manual en S23.
 - **Prioridad/estado/release:** P1 · Incidencia por diagnosticar · Sin asignar.
+
+#### VIS-011 — Diferenciación gráfica por modelo de submarino
+- **Problema comunicado:** el submarino del jugador se ve esencialmente igual en diferentes clases/modelos, restando identidad al cambio de buque y al progreso de carrera.
+- **Hallazgo verificado:** el puente carga `ART/BRIDGE.PCX` y `ART/BRIDGE.SHP` de forma fija (`src/game/stations/bridge.cpp`); la sala principal carga `CONN.PCX`, `CONN.PAL`, `CONN.SHP` de forma fija (`src/game/stations/conn.cpp`); la estación de cañón carga `ART/DECKGUN.PCX` / `ART/DECKGUN.SHP` fijos. Por otro lado, `src/assets/dat_tables.h::SubClass` ya tiene nombres de recursos de silueta y perfil (`sprite_silhouette`, `sprite_profile`), además de dimensiones/equipamiento particulares; esto **no** significa que existan recursos gráficos originales de todas las estaciones por cada clase.
+- **Objetivo:** que Gato/Balao/Tambor y otras clases representadas se distingan visualmente donde tenga sentido: cubierta, silueta, torreta, armamento y elementos visibles desde el puente; nunca cambios cosméticos que contradigan el modelo real.
+- **Fase 1 / auditoría:** inventariar clases en `SUBS.DAT`, imágenes `SUBPICS.SHP` y recursos de puente/deckgun; identificar modelos verdaderamente distintos y configuraciones de época, con referencias históricas.
+- **Fase 2 / prototipo:** variaciones de cubierta/torreta/cañones en la vista exterior a partir de recursos disponibles o arte nuevo autorizado; conservar proyección y puntos de referencia. Interiores solo con variantes reales documentadas y retorno visual suficiente.
+- **No hacer:** estirar geometría de cubierta para simular una clase distinta; recolorear sin rigor como sustituto; reemplazar `CONN.PCX` por recreaciones genéricas; distribuir recursos de Silent Hunter protegidos en APK pública.
+- **Aceptación:** dos clases seleccionadas muestran diferencias verificables en su estructura visible al cambiar de submarino; los elementos corresponden a su configuración; no alterar físicas, vista angular, puntería, hotspots, guardado ni comportamiento Classic; verificar S23.
+- **Prioridad/estado/release:** P2 · Diseño por explorar · Sin asignar.
 
 #### VIS-007 — Sala principal panorámica [APLAZADA]
 - Propuesta considerada, pero el usuario **no percibe suficiente mejora jugable** al extender los laterales.
@@ -349,6 +360,7 @@
 | 2026-12-17 | Explorar una estación de escucha (UX-009) que reinterprete los contactos acústicos existentes sin alterar detección; camarote como hub narrativo (CAR-010), condicionado a funcionalidades reales de carrera. |
 | 2026-12-18 | IA enemiga: primero medir búsqueda, ataques y reacción de convoyes ya existentes; evitar enemigos omniscientes, cambios a Classic o aumentos indiscriminados de agresividad. |
 | 2026-12-18 | Explorar música ambiental inspirada en la atmósfera de *La caza del Octubre Rojo* (AUD-001); la BSO comercial no se incluirá en una APK pública sin licencia. |
+| 2026-12-18 | Investigar identidad visual del submarino por clase (VIS-011), empezando por cubierta/torreta/armamento y sin rediseñar interiores genéricos sin evidencia. |
 
 ## 6. Registro de releases (pendiente de planificación)
 
