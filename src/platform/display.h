@@ -70,6 +70,8 @@ struct InputEvent {
   MouseButton button = MouseButton::kNone;
   int wheel = 0;
   std::int64_t finger = 0;
+  bool from_touch = false;  // A mouse button emulated by a finger.
+  bool cancelled = false;   // A finger taken over by the system.
 };
 
 // How the 640x480 picture is scaled to the window.

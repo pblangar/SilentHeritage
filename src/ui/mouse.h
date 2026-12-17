@@ -95,7 +95,7 @@ class Mouse {
   // released bits, if any changed. `shift` is the BIOS shift state (0x417).
   // The position is limited to the screen (and the band), the pointer
   // (`pointer_x`) is not. While the motion is frozen neither is updated.
-  void update(int x, int y, std::uint8_t buttons, std::uint8_t shift);
+  void update(int x, int y, std::uint8_t buttons, std::uint8_t shift, bool from_touch = false);
   // Posts a key event as `input_timer_isr` does for each BIOS keyboard word
   // `bios_word`: an extended key's 0xe0 ASCII byte is dropped (input mode
   // bit 0x1000 is never set by the game), and the mouse state is attached.
@@ -137,6 +137,12 @@ class Mouse {
   // moves finger `id`, `lift` removes it.
   void touch(std::int64_t id, int x, int y);
   void lift(std::int64_t id);
+  // The left press may already be up by the time the chart sees it. Keep
+  // its source and any interruption (second finger or system cancellation)
+  // until the next press.
+  bool touch_press() const { return touch_press_; }
+  bool touch_interrupted() const { return touch_interrupted_; }
+  void interrupt_touch() { touch_interrupted_ = true; }
   const std::vector<Touch>& touches() const { return touches_; }
   // Set by the host from the window's state (`kBand` by default).
   void set_edges(PointerEdges edges) { edges_ = edges; }
@@ -213,6 +219,8 @@ class Mouse {
   int pointer_y_ = 0;
   std::uint8_t buttons_ = 0;
   std::vector<Touch> touches_;
+  bool touch_press_ = false;
+  bool touch_interrupted_ = false;
   PointerEdges edges_ = PointerEdges::kBand;
   EdgeScrollPointer edge_scroll_pointer_ = EdgeScrollPointer::kPushBack;
   int frozen_ = 0;

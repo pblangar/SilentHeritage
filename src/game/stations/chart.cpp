@@ -460,6 +460,8 @@ void ChartStation::open() {
 
 void ChartStation::close() {
   // chart_station_close (0x20de5) and chart_view_close (0x2a7b2)
+  cancel_aim();
+  pinch_.reset();
   zoom_box_.free_magnifier(env_.screen());
   panels_.close_panel();
   popup_.close();
@@ -471,6 +473,10 @@ void ChartStation::close() {
 }
 
 void ChartStation::event(const ui::Event& event) {
+  if (aim_ && ((event.is_key() && event.key == ui::kKeyEsc) || (event.flags & ui::kEventRightUp) != 0)) {
+    cancel_aim();
+    return;
+  }
   // chart_station_event (0x20e8f): ESC or a right click ends the plotting.
   if (!zoom_box_.is_open() && panel() == ChartPanel::kPlot &&
       ((event.is_key() && event.key == ui::kKeyEsc) || (event.flags & ui::kEventRightUp) != 0)) {
@@ -480,11 +486,11 @@ void ChartStation::event(const ui::Event& event) {
     env_.bar.set_escape_passthrough(false);
     return;
   }
-  if (env_.ui.features.chart_tools && tools_event(event)) {
-    return;
-  }
   if ((event.flags & ui::kEventLeftDown) != 0) {
     panels_.hover_at_press(event.x, event.y);
+  }
+  if (env_.ui.features.chart_tools && tools_event(event)) {
+    return;
   }
   dialog_->handle_event(event);
   panels_.event(event);
@@ -543,7 +549,11 @@ void ChartStation::view_update() {
     zoom_hold_ = false;
   }
   const bool dragging = panels_.locked();
-  panels_.handle_mouse();
+  // Moving a plotting finger across the title strip must not grab the panel.
+  const bool held_on_map = !panels_.hovered() && (env_.gui.mouse().buttons() & ui::kButtonLeft) != 0;
+  if (!pinch_ && !aim_ && !(held_on_map && precision_touch())) {
+    panels_.handle_mouse();
+  }
   if (dragging && !panels_.locked()) {
     // The drag's end clears the whole flag.
     zoom_hold_ = false;
@@ -1515,28 +1525,8 @@ void ChartStation::mouse_moved(std::int32_t x, std::int32_t y) {
     // The extended chart's: `update_tool_cursor`.
     set_cursor(kPlotCursor);
   }
-  if (click_mode_ == ChartClickMode::kPlot && !zoom_box_.is_open()) {
-    const PlayerSub& sub = env_.mission.player();
-    const std::int32_t count = waypoint_count();
-    geom::WorldXZ from{sub.position().x, sub.position().z};
-    if (count != 0 && count > sub.route_index() + 1) {
-      from = waypoint(count - 1);
-    }
-    std::int32_t sx = 0;
-    std::int32_t sy = 0;
-    if (view_.point_on_screen(from.x, from.z, sx, sy)) {
-      const std::array<std::int32_t, 2> w = view_.screen_to_world(x, y);
-      const std::int32_t draft = sub.sub().draft_ft;
-      const std::int32_t height = env_.mission.floor().height_at(w[0], w[1]);
-      bool valid = !(draft * -16 == height || -height < draft * 16);
-      if (valid && land_on_line(grid_, from, {w[0], w[1]}).land) {
-        valid = false;
-      }
-      course_line_erase();
-      if (valid) {
-        course_line_draw(sx, sy, x, y);
-      }
-    }
+  if (click_mode_ == ChartClickMode::kPlot && !zoom_box_.is_open() && !precision_touch()) {
+    preview_waypoint(x, y);
   }
   if (full_bar()) {
     // Not in the original: no hint, which would erase the command bar's
@@ -1553,6 +1543,30 @@ void ChartStation::mouse_moved(std::int32_t x, std::int32_t y) {
   if (!zoom_box_.is_open() && zoom_message_) {
     ui::fill_rect(bar, 0, 0, bar.x1 - bar.x0, bar.y1 - bar.y0, 0);
     zoom_message_ = false;
+  }
+}
+
+void ChartStation::preview_waypoint(std::int32_t x, std::int32_t y) {
+  const PlayerSub& sub = env_.mission.player();
+  const std::int32_t count = waypoint_count();
+  geom::WorldXZ from{sub.position().x, sub.position().z};
+  if (count != 0 && count > sub.route_index() + 1) {
+    from = waypoint(count - 1);
+  }
+  std::int32_t sx = 0;
+  std::int32_t sy = 0;
+  if (view_.point_on_screen(from.x, from.z, sx, sy)) {
+    const std::array<std::int32_t, 2> w = view_.screen_to_world(x, y);
+    const std::int32_t draft = sub.sub().draft_ft;
+    const std::int32_t height = env_.mission.floor().height_at(w[0], w[1]);
+    bool valid = !(draft * -16 == height || -height < draft * 16);
+    if (valid && land_on_line(grid_, from, {w[0], w[1]}).land) {
+      valid = false;
+    }
+    course_line_erase();
+    if (valid) {
+      course_line_draw(sx, sy, x, y);
+    }
   }
 }
 
@@ -1921,6 +1935,7 @@ void ChartStation::start_plotting() {
 }
 
 void ChartStation::exit_plotting() {
+  cancel_aim();
   // chart_button_exit_plot (0x21c6f)
   panels_.request(static_cast<int>(ChartPanel::kMap));
   if (waypoint_count() == 0) {
@@ -2070,6 +2085,7 @@ void ChartStation::select_target(std::int32_t x, std::int32_t y) {
 // --- The panels ----------------------------------------------------------------
 
 void ChartStation::suspend_panels() {
+  cancel_aim();
   suspended_open_ = panels_.is_open();
   panels_.close_panel();
   close_popup();

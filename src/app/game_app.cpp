@@ -516,6 +516,8 @@ class GameApp final : public FrontendHost, public EditorRunner {
         }
         throw QuitRequested();
       case EventType::kFocusLost:
+        gui.mouse().interrupt_touch();
+        [[fallthrough]];
       case EventType::kFocusGained:
 #ifdef SDL_PLATFORM_ANDROID
         // SDLActivity reports the background only once the activity is
@@ -556,7 +558,7 @@ class GameApp final : public FrontendHost, public EditorRunner {
         } else if (e.type == EventType::kMouseUp) {
           buttons_ &= static_cast<std::uint8_t>(~bit);
         }
-        gui.mouse().update(e.x, e.y, buttons_, bios_shift_state(mods_));
+        gui.mouse().update(e.x, e.y, buttons_, bios_shift_state(mods_), e.from_touch);
         break;
       }
       case EventType::kFingerDown:
@@ -565,6 +567,9 @@ class GameApp final : public FrontendHost, public EditorRunner {
         gui.mouse().touch(e.finger, e.x, e.y);
         break;
       case EventType::kFingerUp:
+        if (e.cancelled) {
+          gui.mouse().interrupt_touch();
+        }
         gui.mouse().lift(e.finger);
         break;
       case EventType::kMouseWheel:

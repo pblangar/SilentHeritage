@@ -248,6 +248,7 @@ struct Display::Impl {
           held_press.x = x;
           held_press.y = y;
           held_press.button = MouseButton::kLeft;
+          held_press.from_touch = true;
         }
         return touch_press.kind() != TouchPress::Kind::kPassed;
       }
@@ -786,6 +787,7 @@ std::optional<InputEvent> Display::poll() {
         out.x = static_cast<int>(std::floor(e.button.x)) - impl_->frame_x();
         out.y = static_cast<int>(std::floor(e.button.y));
         out.button = to_button(e.button.button);
+        out.from_touch = e.button.which == SDL_TOUCH_MOUSEID;
         return out;
       case SDL_EVENT_FINGER_DOWN:
       case SDL_EVENT_FINGER_MOTION:
@@ -798,6 +800,7 @@ std::optional<InputEvent> Display::poll() {
         out.x = static_cast<int>(e.tfinger.x);
         out.y = static_cast<int>(e.tfinger.y);
         out.finger = static_cast<std::int64_t>(e.tfinger.fingerID);
+        out.cancelled = e.type == SDL_EVENT_FINGER_CANCELED;
         return out;
       case SDL_EVENT_MOUSE_WHEEL:
         out.type = EventType::kMouseWheel;

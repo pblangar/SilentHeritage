@@ -96,7 +96,10 @@ many more quality-of-life improvements and new content to the game.
 - **Chart tools:** the chart's TOOLS button opens a toolbox to draw on the
   map (pencil, lines labelled with range and bearing, range circles, marks
   with the time they were put, notes, a ruler, an eraser and undo).
-- **Chart scrolling:** drag the chart with the mouse or a finger to scroll it.
+- **Chart scrolling** works by dragging the map with the mouse or a finger.
+  In Android Extended, use two fingers to scroll while plotting a course or
+  using the ruler, line, circle or mark. Drag one finger to position the
+  [plotting cross](docs/mobile-plotter.md) and lift to place one point.
 - **Chart zooming:** zoom the chart smoothly with the mouse wheel or a
   two-finger pinch.
 - **Command bar on the chart:** the chart shows the command bar like the

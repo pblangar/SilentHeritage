@@ -40,7 +40,7 @@ bool Mouse::reaches(int x, int y) const {
   return in_band(y) ? x >= band_->left && x <= band_->right : x >= 0 && x < width_;
 }
 
-void Mouse::update(int x, int y, std::uint8_t buttons, std::uint8_t shift) {
+void Mouse::update(int x, int y, std::uint8_t buttons, std::uint8_t shift, bool from_touch) {
   const std::uint8_t old_buttons = buttons_;
   buttons_ = buttons & (kButtonLeft | kButtonRight | kButtonMiddle);
   bool moved = false;
@@ -60,6 +60,10 @@ void Mouse::update(int x, int y, std::uint8_t buttons, std::uint8_t shift) {
     }
   };
   edge(kButtonLeft, kEventLeftDown, kEventLeftUp);
+  if ((flags & kEventLeftDown) != 0) {
+    touch_press_ = from_touch || !touches_.empty();
+    touch_interrupted_ = touches_.size() > 1;
+  }
   edge(kButtonRight, kEventRightDown, kEventRightUp);
   edge(kButtonMiddle, kEventMiddleDown, kEventMiddleUp);
   if (flags != 0) {
@@ -111,6 +115,9 @@ void Mouse::touch(std::int64_t id, int x, int y) {
       t.y = y;
       return;
     }
+  }
+  if (!touches_.empty()) {
+    interrupt_touch();
   }
   touches_.push_back({id, x, y});
 }

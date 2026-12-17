@@ -14,6 +14,7 @@
 #include "game/command_bar.h"
 #include "game/mission.h"
 #include "game/stations/chart.h"
+#include "gfx/sprite.h"
 #include "gfx/viewport.h"
 #include "ui/draw.h"
 
@@ -51,6 +52,9 @@ constexpr int kSwitchY = 0x5c;
 
 // The wheel's continuous zoom: four notches double it.
 constexpr double kNotchesPerDoubling = 4;
+
+// Logical pixels in the chart's 480-row display, independent of screen density.
+constexpr int kAimOffset = 40;
 
 // The pencil keeps a point every few pixels of the pointer's path.
 constexpr int kStrokeStep = 3;
@@ -198,34 +202,35 @@ std::unique_ptr<ui::Dialog> ChartStation::make_tools_panel() {
 
 std::array<std::string, 2> ChartStation::tools_prompt() const {
   const bool touch = touch_screen();
-  const std::string click = touch ? "TAP" : "CLICK";
-  // How to scroll the chart when the tool takes the drags.
   const std::string scroll = touch ? "TWO FINGERS SCROLL AND ZOOM" : "THE MIDDLE BUTTON SCROLLS";
   switch (tool_) {
     case ChartTool::kPencil:
       return {"DRAG TO DRAW ON THE CHART", scroll};
     case ChartTool::kLine:
       if (draft_) {
-        // A drag elsewhere starts another line.
-        return {click + " NEXT POINT OR DRAG FROM LAST",
-                touch ? "TAP THE LAST POINT TO END" : "RIGHT CLICK OR CLICK THE LAST TO END"};
+        return {touch ? "LIFT TO ADD A POINT" : "CLICK NEXT POINT OR DRAG FROM LAST",
+                touch ? "LIFT ON THE LAST POINT TO END" : "RIGHT CLICK OR CLICK THE LAST TO END"};
       }
-      return {click + " THE FIRST POINT, OR DRAG", scroll};
+      return {touch ? "AIM AND LIFT TO START A LINE" : "CLICK THE FIRST POINT, OR DRAG", scroll};
     case ChartTool::kCircle:
       if (following_) {
-        return {click + " THE EDGE OF THE CIRCLE", touch ? "TAP THE CENTRE AGAIN TO CANCEL" : "RIGHT CLICK TO CANCEL"};
+        return {touch ? "LIFT TO SET THE EDGE" : "CLICK THE EDGE OF THE CIRCLE",
+                touch ? "LIFT ON THE CENTRE TO CANCEL" : "RIGHT CLICK TO CANCEL"};
       }
-      return {click + " THE CENTRE, OR DRAG FROM IT", scroll};
+      return {touch ? "AIM AND LIFT TO SET THE CENTRE" : "CLICK THE CENTRE, OR DRAG FROM IT", scroll};
     case ChartTool::kMark:
-      return {click + " TO PUT THE MARK", "DRAG TO SCROLL THE CHART"};
+      if (touch) {
+        return {"AIM AND LIFT TO PLACE THE MARK", scroll};
+      }
+      return {"CLICK TO PUT THE MARK", "DRAG TO SCROLL THE CHART"};
     case ChartTool::kNote:
-      return {click + " WHERE THE NOTE GOES", "DRAG TO SCROLL THE CHART"};
+      return {touch ? "TAP WHERE THE NOTE GOES" : "CLICK WHERE THE NOTE GOES", "DRAG TO SCROLL THE CHART"};
     case ChartTool::kRuler:
       if (following_) {
-        return {click + " THE OTHER END TO MEASURE",
-                touch ? "TAP THE FIRST END TO CANCEL" : "RIGHT CLICK TO CANCEL"};
+        return {touch ? "LIFT TO MEASURE" : "CLICK THE OTHER END TO MEASURE",
+                touch ? "LIFT ON THE FIRST END TO CANCEL" : "RIGHT CLICK TO CANCEL"};
       }
-      return {click + " ONE END, OR DRAG FROM IT", scroll};
+      return {touch ? "AIM AND LIFT TO SET ONE END" : "CLICK ONE END, OR DRAG FROM IT", scroll};
     case ChartTool::kEraser:
       return {touch ? "TAP A DRAWING TO ERASE IT" : "CLICK WHAT TO ERASE (FRAMED)", "DRAG TO SCROLL THE CHART"};
   }
@@ -266,6 +271,7 @@ void ChartStation::start_annotating() {
 }
 
 void ChartStation::exit_annotating() {
+  cancel_aim();
   finish_drawing();
   panels_.request(static_cast<int>(ChartPanel::kMap));
   std::swap(click_mode_, saved_click_mode_);
@@ -278,6 +284,7 @@ void ChartStation::exit_annotating() {
 }
 
 void ChartStation::select_tool(ChartTool tool) {
+  cancel_aim();
   finish_drawing();
   tool_ = tool;
   if (highlight_ != -1) {
@@ -365,6 +372,7 @@ bool ChartStation::pinch() {
   const int y = static_cast<int>(std::lround(my));
   if (!pinch_) {
     // The finger that pressed first is no click or drag.
+    cancel_aim();
     pointer_.cancel();
     panning_ = false;
     extending_ = false;
@@ -387,6 +395,54 @@ bool ChartStation::pinch() {
 
 // --- The pointer ---------------------------------------------------------------
 
+bool ChartStation::precision_touch() const {
+  if (!env_.ui.features.chart_tools || !touch_screen() || !env_.gui.mouse().touch_press()) {
+    return false;
+  }
+  return click_mode_ == ChartClickMode::kPlot ||
+         (click_mode_ == ChartClickMode::kAnnotate &&
+          (tool_ == ChartTool::kLine || tool_ == ChartTool::kCircle ||
+           tool_ == ChartTool::kMark || tool_ == ChartTool::kRuler));
+}
+
+void ChartStation::aim_at(int x, int y, bool release) {
+  // Start beside the finger in the bottom strip so every row is reachable.
+  // Keep the side throughout the gesture, even when crossing the threshold.
+  const int right = view_.x1() - view_.x0();
+  const int bottom = view_.y1() - view_.y0();
+  if (!aim_) {
+    int dx = 0;
+    if (y > bottom - kAimOffset) {
+      dx = x > right / 2 ? -kAimOffset : kAimOffset;
+    }
+    aim_ = Aim{x, y, dx};
+  }
+  const int px = std::clamp(x + aim_->dx, 0, right);
+  const int py = aim_->dx == 0 ? std::max(0, y - kAimOffset) : y;
+  const auto panel_rect = panel_on_map();
+  const auto covered = [&](int cx, int cy) {
+    return panel_rect && view_.x0() + cx >= panel_rect->x0 && view_.x0() + cx <= panel_rect->x1 &&
+           view_.y0() + cy >= panel_rect->y0 && view_.y0() + cy <= panel_rect->y1;
+  };
+  if (covered(x, y) || covered(px, py)) {
+    cancel_aim();
+  } else if (release) {
+    cancel_aim();
+    click(px, py);
+  } else {
+    aim_->x = px;
+    aim_->y = py;
+    force_overlays_ = true;
+  }
+}
+
+void ChartStation::cancel_aim() {
+  if (aim_) {
+    aim_.reset();
+    force_overlays_ = true;
+  }
+}
+
 bool ChartStation::tools_event(const ui::Event& event) {
   // Esc or a right click ends the line being drawn or cancels the circle
   // or measure awaiting its second click, else removes the measure, else
@@ -406,6 +462,20 @@ bool ChartStation::tools_event(const ui::Event& event) {
   const int y = event.y - view_.y0();
   const bool on_map = !panels_.hovered() && event.x >= view_.x0() && event.x <= view_.x1() &&
                       event.y >= view_.y0() && event.y <= view_.y1();
+  // Take the initial press before the dialog can turn a drag into a
+  // second press on re-entry. Use the queued release, even for a quick tap.
+  const ui::Mouse& mouse = env_.gui.mouse();
+  const bool begin = (event.flags & ui::kEventLeftDown) != 0 && on_map && !zoom_box_.is_open() &&
+                     !panels_.locked() && precision_touch();
+  if (begin || (aim_ && (event.flags & (ui::kEventMoved | ui::kEventLeftUp)) != 0)) {
+    if (!on_map || !mouse.reaches(mouse.pointer_x(), mouse.pointer_y()) || mouse.touch_interrupted() ||
+        zoom_box_.is_open() || env_.modals.modal_active()) {
+      cancel_aim();
+    } else {
+      aim_at(x, y, (event.flags & ui::kEventLeftUp) != 0);
+    }
+    return true;
+  }
   if (event.wheel != 0 && !event.is_key()) {
     if (zoom_box_.is_open()) {
       // The wheel grows and shrinks the zoom box like Z and X.
@@ -429,11 +499,14 @@ void ChartStation::press_map(std::int32_t x, std::int32_t y) { pointer_.press(x,
 
 void ChartStation::update_map_pointer() {
   ui::Mouse& mouse = env_.gui.mouse();
+  if (mouse.touch_interrupted() || zoom_box_.is_open() || env_.modals.modal_active()) {
+    cancel_aim();
+  }
   if (zoom_box_.is_open()) {
     pointer_.cancel();
     return;
   }
-  if (env_.ui.features.chart_tools && pinch()) {
+  if ((env_.ui.features.chart_tools && pinch()) || aim_) {
     return;
   }
   const int x = mouse.x() - view_.x0();
@@ -732,11 +805,11 @@ void ChartStation::draw_tool_overlays() {
   Image8& screen = env_.screen();
   const Viewport vp{&screen, view_.x0(), view_.y0(), view_.x1(), view_.y1()};
   const ui::Mouse& mouse = env_.gui.mouse();
-  const std::array<std::int32_t, 2> p = view_.screen_to_world(mouse.x() - view_.x0(), mouse.y() - view_.y0());
+  const int px = aim_ ? aim_->x : mouse.x() - view_.x0();
+  const int py = aim_ ? aim_->y : mouse.y() - view_.y0();
+  const std::array<std::int32_t, 2> p = view_.screen_to_world(px, py);
   const geom::WorldXZ pointer{p[0], p[1]};
-  // The pointer is followed while over the map (a finger's only while it
-  // drags).
-  const bool hover = !panels_.hovered() && !touch_screen();
+  const bool hover = aim_ || (!panels_.hovered() && !touch_screen());
   if (draft_) {
     ChartAnnotation shown = *draft_;
     if (shown.kind == ChartAnnotation::Kind::kLine && !panels_.hovered() && (extending_ || hover)) {
@@ -763,6 +836,13 @@ void ChartStation::draw_tool_overlays() {
   if (ruler_) {
     const geom::WorldXZ end = following_ && hover ? pointer : (*ruler_)[1];
     draw_chart_ruler(vp, view_, (*ruler_)[0], end, inks_[ChartInk::kWhite], env_.assets.font1);
+  }
+  if (aim_) {
+    if (click_mode_ == ChartClickMode::kPlot) {
+      preview_waypoint(px, py);
+    }
+    // Android hides the mouse. Draw the original cross as a chart overlay.
+    draw_sprite_clipped(vp, env_.assets.cursors.frame(static_cast<std::size_t>(kToolCursor)), px, py);
   }
 }
 
