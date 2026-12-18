@@ -37,7 +37,7 @@
 | UX-002 | UX | Toque directo sobre botones de CHART TOOLS | P1 | Definido, pendiente de desarrollo/verificación | Por decidir |
 | UX-003 | UX | Ampliación de zona CLICK inferior izquierda | P1 | Definido, pendiente de desarrollo/verificación | Por decidir |
 | UX-004 | UX | Botones de salida/regreso al puente con toque absoluto | P1 | Definido, pendiente de desarrollo/verificación | Por decidir |
-| UX-005 | UX | Reloj de velocidad táctil con aguja amarilla y órdenes existentes de telégrafo | P1 | Definido conceptualmente; requiere análisis de correspondencia | Por decidir |
+| UX-005 | UX | Corrección: arrastre horizontal por órdenes discretas en TELÉGRAFO, indicador amarillo; velocímetro solo lectura | P1 | Incidencia reportada en última APK; pendiente corrección | Iteración táctil (corrección) |
 | UX-006 | UX | Afinar mando táctil de rumbo, timón, profundidad y telégrafo | P2 | Idea / revisión sobre controles precisos existentes | Por decidir |
 | UX-007 | UX | Lupa de precisión para anotaciones y waypoints del mapa | P2 | Idea | Por decidir |
 | UX-008 | UX | Acceso ergonómico a compresión temporal | P2 | Idea | Por decidir |
@@ -103,12 +103,14 @@
 - **Solución:** botones inferiores derechos para volver al puente detectan toque absoluto, prioritario sobre cursor relativo.
 - **Pruebas:** salir con cursor en cualquier posición; limpiar estado de touchpad y pulsaciones pendientes; evitar clic fantasma al abandonar.
 
-#### UX-005 — Reloj de velocidad con aguja amarilla
-- **Decisión confirmada:** **mantener estrictamente la lógica del telégrafo**, sin permitir objetivos arbitrarios en nudos ni autopiloto de velocidad.
-- **Objetivo:** pulsar y deslizar sobre el reloj para seleccionar visualmente **una de las órdenes de máquinas existentes**; la aguja amarilla previsualiza la orden y al soltar se confirma la orden de telégrafo correspondiente.
-- **Precaución:** el reloj de velocidad actualmente es **solo lectura** (`NavPanel`, `controls_[3]`); su aguja de velocidad real no debe confundirse con una orden de nudos exacta. Investigar cómo representar cada régimen de telégrafo sobre la escala sin asignar velocidades ficticias; si el reloj no permite una correspondencia fiable, optar por una selección radial de órdenes claramente etiquetadas.
-- **Reutilización:** `src/game/stations/nav_panel.cpp`, `NeedleDial`, `draw_needle_dial`, `DialScrubber`, `PlayerSub::set_telegraph`.
-- **Pruebas:** órdenes discretas, marcha atrás/parada/silent running según existan, relación visual correcta, ausencia de cambios en físicas y Classic.
+#### UX-005 — Corrección: deslizador discreto en el TELÉGRAFO (no en el velocímetro)
+- **Corrección expresa del usuario (2026-12-18, tras probar APK):** la implementación actual puso un control de órdenes en el **velocímetro**; esto NO es lo solicitado. El control táctil debe estar sobre el **telégrafo original**, conservando su apariencia y disposición.
+- **Interacción requerida:** tocar y mantener el telégrafo → mostrar una **flecha/marcador amarillo en la posición original de ese mismo instrumento**, análogo a la indicación de COURSE y DEPTH; deslizar horizontalmente a la derecha aumenta la orden de máquinas **un escalón discreto** por umbral de desplazamiento y a la izquierda la reduce; mantener visualmente el valor/orden preseleccionado y confirmar mediante la misma mecánica de `DialScrubber` que COURSE/DEPTH (verificar exactamente cuándo hace commit). No hay selección continua ni regulación arbitraria de nudos.
+- **Orden y límites:** navegar únicamente las órdenes reales válidas para el modo diésel/eléctrico (incluyendo stop/reverse/silent running cuando proceda), sin saltar pasos involuntarios, y detenerse en límites. Preservar el toque original del telégrafo si el comportamiento táctil no entra en conflicto; sin regresiones en ratón/Classic.
+- **Velocímetro:** devolverlo a su estado previo de solo lectura y **retirar** el dial/arco/selector de órdenes añadido allí; su aguja sigue representando exclusivamente la velocidad real.
+- **Código observado en `feature/mobile-touch-plotter` SHA `f74a420d`:** `src/game/stations/nav_panel.cpp::place_scrub_targets()` asigna `scrub_index_[3]` a `layout_.speed.rect` (debe apuntar al área del telégrafo si no interfiere); `draw_speed()` dibuja el arco amarillo con `pending(scrub_index_[3])` (retirarlo); `draw_telegraph()` no representa `pending`; el callback `engine_order` y la selección discreta por 12 px ya existen y deberían reutilizarse. El cambio debe invalidar el control del telégrafo (`controls_[1]`), no el velocímetro (`controls_[3]`).
+- **Pruebas de aceptación en S23:** tocar telégrafo activa indicador amarillo **en el telégrafo**; arrastrar derecha/izquierda cambia exactamente un escalón por umbral; orden visible corresponde al estado real tras soltar; sin selector emergente en velocímetro; se conserva comportamiento de COURSE, DEPTH, chart, gestos y control original.
+- **Estado/prioridad:** P1 · Incidencia confirmada por usuario en última APK; corrección pendiente de probar y aceptar · Próxima corrección de la iteración táctil.
 
 #### UX-006/007/008 — Ergonomía adicional
 - Evaluar precisión y consistencia de ajustes de rumbo/timón/profundidad; evitar duplicar funcionalidad que ya aporta `DialScrubber`.
@@ -383,7 +385,8 @@
 | Fecha | Decisión |
 |---|---|
 | 2026-12-17 | Mantener el cursor relativo y CLICK virtual como base de precisión del mapa; tres fixes pendientes de toque directo, área CLICK y salida absoluta. |
-| 2026-12-17 | El reloj de velocidad **no** debe ordenar un número arbitrario de nudos: debe seleccionar las **órdenes existentes del telégrafo** mediante una interacción visual más cómoda. |
+| 2026-12-17 | Se acordó seleccionar solo órdenes discretas de máquinas; referencia inicial al reloj de velocidad, ahora corregida expresamente por feedback de uso del 18/12. |
+| 2026-12-18 | **UX-005 rectificado:** marcador amarillo y deslizador discreto pertenecen al TELÉGRAFO, no al velocímetro. Retirar selector del velocímetro. Derecha sube órdenes, izquierda baja, como Course/Depth pero en pasos. |
 | 2026-12-17 | **Aplazar la sala principal panorámica**: aumentar anchura o poner dashboards redundantes no justifica la pérdida de inmersión al recorrer estaciones. |
 | 2026-12-17 | Career Enhanced debe aportar memoria, desafíos coleccionables, reconocimiento y consecuencias; evitar gamificación superficial. |
 | 2026-12-17 | Tripulación persistente: pocos oficiales y mínima microgestión; efectos sobre simulación únicamente tras diseño y validación específica. |
