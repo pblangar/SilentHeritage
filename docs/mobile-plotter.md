@@ -48,7 +48,8 @@ or dragging less than a full step leaves the order unchanged.
 | Silent running (submerged only) | 10 |
 | Ahead one third, two thirds, standard, full, flank | 1, 2, 3, 4, 5 |
 
-The preview uses the original lever sprite for each order. SILENT shares
+On GAUGES, a thin arrow marks the selected lever position in both normal
+and red light. The other panels use the original lever sprite. SILENT shares
 the AHD 1/3 position, so check the label while selecting. A change between
 diesels and electric motors during a drag invalidates the pending order.
 The speedometer is read-only. Its needle shows actual speed and its log

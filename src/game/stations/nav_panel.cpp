@@ -919,8 +919,25 @@ void NavPanel::draw_telegraph(const Viewport& out) {
     const EngineOrder& order = engine_order(*pending, diesel_at_press_);
     // Each position has its own lever sprite. SILENT shares AHD 1/3's
     // position, so keep the order label visible as on COURSE and DEPTH.
-    const auto lever = static_cast<std::size_t>(telegraph_frame(t, order.telegraph));
-    ui::draw_ghost_sprite(clip_to(out, t.rect), sprites_.frame(lever), t.x - t.rect.x0, t.y - t.rect.y0, 0, ghost_);
+    const auto lever = telegraph_frame(t, order.telegraph);
+    const Viewport vp = clip_to(out, t.rect);
+    const int x = t.x - t.rect.x0;
+    const int y = t.y - t.rect.y0;
+    if (layout_.sprites == kGauges.sprites) {
+      // GAUGES lever frames can include opaque dial background. Draw just
+      // the arrow at the original 42 px radius, in either lighting mode.
+      // Frame offsets 0..5 run clockwise from STOP, 6..9 run back to STOP.
+      constexpr std::array<int, 10> angles{0, 300, 600, 900, 1200, 1500, 2400, 2700, 3000, 3300};
+      const int angle = angles.at(static_cast<std::size_t>(lever - t.base_frame));
+      const auto point = [=](int dx, int dy) {
+        const auto p = fx::point_rotate_scale({dx, dy}, {0, 0}, Angle10(angle));
+        return ui::Point{x + p.x, y + p.y};
+      };
+      ui::draw_ghost_needle(vp, x, y, angle, 0, 35, ghost_);
+      ui::fill_triangle(vp, point(0, -42), point(-4, -34), point(4, -34), ghost_);
+    } else {
+      ui::draw_ghost_sprite(vp, sprites_.frame(static_cast<std::size_t>(lever)), x, y, 0, ghost_);
+    }
     draw_readout(out, t.rect, order.label);
   }
 }

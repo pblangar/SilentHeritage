@@ -736,6 +736,57 @@ TEST_CASE("The touch telegraph previews discrete orders and commits on release",
   CHECK(player.telegraph() == 0);
 }
 
+TEST_CASE("The GAUGES telegraph shows a thin arrow in normal and red light", "[controls][mobile3]") {
+  SH_REQUIRE_INSTALL(install);
+  for (const bool red : {false, true}) {
+    CAPTURE(red);
+    test::ControlRig rig(install);
+    auto& env = rig.screen->env();
+    rig.options.auto_red_lights = 0;
+    env.ui.rig_for_red = red;
+    env.ui.features.precise_dials = true;
+    rig.gui.mouse().set_edges(ui::PointerEdges::kNone);
+    rig.frames(1);
+    rig.settle();
+    rig.click(170, 140);  // GAUGES hotspot in CONN.
+    rig.frames(3);
+    rig.settle();
+    auto* gauges = dynamic_cast<GaugesStation*>(rig.screen->loop().open_station());
+    REQUIRE(gauges != nullptr);
+    REQUIRE(env.ui.rig_for_red == red);
+    ++env.ui.pause;
+    auto& player = rig.mission().player();
+    player.set_telegraph(PlayerSub::kTelegraphStop);
+    rig.frames(3);
+    const auto& t = gauges->panel()->layout().telegraph;
+    const auto ink = ui::ghost_colour(env.palette);
+    const Image8 before = rig.screen_image;
+    const auto check_arrow = [&](int steps, int dx, int dy) {
+      CAPTURE(steps);
+      rig.gui.mouse().update(t.x + steps * 12, t.y, ui::kButtonLeft, 0, true);
+      rig.frames(2);
+      REQUIRE(gauges->capturing());
+      CHECK(rig.screen_image.at(t.x + dx, t.y + dy) == ink);
+      // The lever frames can contain opaque dial pixels. Only the narrow
+      // shaft and tip should change here, clear of the order label.
+      int changed = 0;
+      for (int y = t.y - 43; y <= t.y + 43; ++y) {
+        for (int x = t.x - 43; x <= t.x + 43; ++x) {
+          changed += rig.screen_image.at(x, y) != before.at(x, y);
+        }
+      }
+      CHECK(changed <= 180);
+      CHECK(player.telegraph() == PlayerSub::kTelegraphStop);
+    };
+    check_arrow(0, 0, -39);  // STOP
+    check_arrow(player.diesel_mode() ? 3 : 4, 39, 0);  // AHD STD
+    check_arrow(-3, -39, 0);  // BACK FULL
+    rig.gui.mouse().update(t.x - 36, t.y, 0, 0, true, true);
+    rig.frames(2);
+    CHECK(rig.screen_image.at(t.x - 39, t.y) == before.at(t.x - 39, t.y));
+  }
+}
+
 TEST_CASE("Classic leaves the speed dial read-only for a touch drag", "[controls][mobile3]") {
   SH_REQUIRE_INSTALL(install);
   test::ControlRig rig(install);
