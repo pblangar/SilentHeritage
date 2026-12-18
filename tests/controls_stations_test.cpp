@@ -625,6 +625,109 @@ void hold(test::ControlRig& rig, int x, int y, std::uint8_t buttons) {
 
 }  // namespace
 
+TEST_CASE("The touch speed dial previews discrete orders and commits on release", "[controls][mobile3]") {
+  SH_REQUIRE_INSTALL(install);
+  test::ControlRig rig(install);
+  rig.screen->env().ui.features.precise_dials = true;
+  ui::Mouse& mouse = rig.gui.mouse();
+  mouse.set_edges(ui::PointerEdges::kNone);
+  auto& gauges = open_gauges(rig);
+  const auto& d = gauges.panel()->layout().speed;
+  auto& player = rig.mission().player();
+  // Freeze simulated time so a speed change cannot be hidden by acceleration.
+  ++rig.screen->env().ui.pause;
+  const auto input = [&](int dx, bool down, bool cancelled = false) {
+    mouse.update(d.cx + dx, d.cy, down ? ui::kButtonLeft : 0, 0, true, cancelled);
+    rig.frames(2);
+  };
+  for (const bool submerged : {false, true}) {
+    CAPTURE(submerged);
+    player.motion().position.y = -(submerged ? 100 : player.sub().draft_ft) * kUnitsPerFoot;
+    auto ctx = rig.mission().sim().context();
+    player.init(ctx);
+    REQUIRE(player.diesel_mode() == !submerged);
+    const auto speed = player.motion().speed_tenths;
+    const auto orders = submerged ? std::vector{6, 7, 8, 9, 0, 10, 1, 2, 3, 4, 5}
+                                  : std::vector{6, 7, 8, 9, 0, 1, 2, 3, 4, 5};
+    for (int i = 0; i < static_cast<int>(orders.size()); ++i) {
+      CAPTURE(i);
+      player.set_telegraph(PlayerSub::kTelegraphStop);
+      input(0, true);
+      REQUIRE(gauges.capturing());
+      const int dx = (i - 4) * 12;
+      if (dx == 0) {
+        input(12, true);
+      }
+      input(dx, true);
+      CHECK(player.telegraph() == PlayerSub::kTelegraphStop);
+      CHECK(gauges.panel()->scrubber()->pending(3) == i);
+      CHECK(player.motion().speed_tenths == speed);
+      input(dx, false);
+      CHECK_FALSE(gauges.capturing());
+      CHECK(player.telegraph() == orders[static_cast<std::size_t>(i)]);
+      CHECK(player.motion().speed_tenths == speed);
+    }
+  }
+  player.set_telegraph(0);
+  input(0, true);
+  input(0, false);
+  CHECK(player.telegraph() == 0);
+  const auto dial_pixels = [&] {
+    std::vector<std::uint8_t> pixels;
+    for (int y = d.rect.y0; y <= d.rect.y1; ++y) {
+      for (int x = d.rect.x0; x <= d.rect.x1; ++x) {
+        pixels.push_back(rig.screen_image.at(x, y));
+      }
+    }
+    return pixels;
+  };
+  const auto before = dial_pixels();
+  input(0, true);
+  input(24, true);
+  CHECK(dial_pixels() != before);
+  input(24, false, true);
+  CHECK(player.telegraph() == 0);
+  CHECK(dial_pixels() == before);
+  input(0, true);
+  input(36, true);
+  rig.gui.events().post(ui::Event{.cancelled = true});  // Lost focus without a mouse release.
+  rig.frames(2);
+  CHECK_FALSE(gauges.capturing());
+  input(36, false);
+  CHECK(player.telegraph() == 0);
+  input(0, true);
+  input(-24, true);
+  rig.key(ui::kKeyEsc);
+  input(-24, false);
+  CHECK_FALSE(gauges.capturing());
+  CHECK(player.telegraph() == 0);
+  // A physical mouse or wheel on the same Android screen remains read-only.
+  hold(rig, d.cx, d.cy, ui::kButtonLeft);
+  hold(rig, d.cx + 36, d.cy, ui::kButtonLeft);
+  hold(rig, d.cx + 36, d.cy, 0);
+  mouse.post_wheel(3, 0);
+  rig.frames(12);
+  CHECK(player.telegraph() == 0);
+}
+
+TEST_CASE("Classic leaves the speed dial read-only for a touch drag", "[controls][mobile3]") {
+  SH_REQUIRE_INSTALL(install);
+  test::ControlRig rig(install);
+  auto& mouse = rig.gui.mouse();
+  mouse.set_edges(ui::PointerEdges::kNone);
+  auto& gauges = open_gauges(rig);
+  const auto& d = gauges.panel()->layout().speed;
+  const int order = rig.mission().player().telegraph();
+  mouse.update(d.cx, d.cy, ui::kButtonLeft, 0, true);
+  rig.frames(1);
+  mouse.update(d.cx + 36, d.cy, ui::kButtonLeft, 0, true);
+  rig.frames(1);
+  CHECK_FALSE(gauges.capturing());
+  mouse.update(d.cx + 36, d.cy, 0, 0, true);
+  rig.frames(2);
+  CHECK(rig.mission().player().telegraph() == order);
+}
+
 TEST_CASE("controls: the gauges' depth dial takes a dragged order", "[controls][stations]") {
   SH_REQUIRE_INSTALL(install);
   test::ControlRig rig(install);

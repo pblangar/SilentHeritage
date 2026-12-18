@@ -7,6 +7,7 @@
 #include <SDL3/SDL_log.h>
 #include <SDL3/SDL_stdinc.h>
 
+#include <array>
 #include <cstdio>
 #include <ctime>
 #include <deque>
@@ -514,6 +515,12 @@ class GameApp final : public FrontendHost, public EditorRunner {
   // Feeds one input event to the GUI the way the INT 9 / INT 33h handlers
   // feed the original's event queue.
   void feed(ui::Gui& gui, const InputEvent& e) {
+    if ((e.type == EventType::kFocusLost || (e.type == EventType::kFingerUp && e.cancelled)) &&
+        !gui.mouse().touchpad_active() && options_.features.precise_dials &&
+        gui.mouse().edges() == ui::PointerEdges::kNone && (buttons_ & ui::kButtonLeft) != 0) {
+      // Also handle interruptions that arrive without an emulated mouse up.
+      gui.events().post(ui::Event{.cancelled = true});
+    }
     switch (e.type) {
       case EventType::kQuit:
         // The window closed or the system ends the program: back here on
@@ -565,7 +572,7 @@ class GameApp final : public FrontendHost, public EditorRunner {
         } else if (e.type == EventType::kMouseUp) {
           buttons_ &= static_cast<std::uint8_t>(~bit);
         }
-        gui.mouse().update(e.x, e.y, buttons_, bios_shift_state(mods_), e.from_touch);
+        gui.mouse().update(e.x, e.y, buttons_, bios_shift_state(mods_), e.from_touch, e.cancelled);
         break;
       }
       case EventType::kFingerDown:
@@ -574,7 +581,7 @@ class GameApp final : public FrontendHost, public EditorRunner {
         gui.mouse().touch(e.finger, e.x, e.y, e.type == EventType::kFingerDown);
         break;
       case EventType::kFingerUp:
-        gui.mouse().lift(e.finger, e.cancelled);
+        gui.mouse().lift(e.finger, e.cancelled, std::array{e.x, e.y});
         break;
       case EventType::kMouseWheel:
         // The original had no wheel; the precise dials and the extended

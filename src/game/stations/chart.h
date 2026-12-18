@@ -211,6 +211,7 @@ class ChartStation : public Station, private PanelSuspender {
   // middle button on the map, or Esc and a right click in the toolbox.
   bool tools_event(const ui::Event& event);
   // The host supplies raw contacts only while the chart owns the touchpad.
+  std::optional<ui::Event> tap_target(int x, int y) const;
   void sync_touchpad();
   void stop_touchpad();
   void cancel_pad_press();
@@ -400,6 +401,8 @@ class ChartStation : public Station, private PanelSuspender {
   // Saved across panel changes. While active the GUI mouse owns the position.
   std::optional<std::array<int, 2>> pad_cursor_;
   bool pad_map_press_ = false;
+  ui::Control* panel_exit_ = nullptr;
+  bool raised_tools_ = false;
   // The pointer position the overlays were last drawn for.
   std::array<int, 2> tools_mouse_{-1, -1};
   // The view's centre when a drag began (the drag scroll).

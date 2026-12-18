@@ -145,6 +145,7 @@ struct Display::Impl {
   bool click_pressed = false;
   std::uint64_t hint_until = 0;
   bool skip_touch_mouse = false;
+  bool cancelled_touch_up = false;
 
   // Confines the mouse while fullscreen to the picture (away from the
   // other displays and the black bars of a screen of another shape), frees
@@ -268,6 +269,7 @@ struct Display::Impl {
         SDL_Event cancel;
         const bool cancelled =
             SDL_PeepEvents(&cancel, 1, SDL_PEEKEVENT, SDL_EVENT_FINGER_CANCELED, SDL_EVENT_FINGER_CANCELED) > 0;
+        cancelled_touch_up = cancelled;
         if (touch_press.up(cancelled)) {
           InputEvent release = held_press;
           release.type = EventType::kMouseUp;
@@ -839,6 +841,7 @@ std::optional<InputEvent> Display::poll() {
         out.y = static_cast<int>(std::floor(e.button.y));
         out.button = to_button(e.button.button);
         out.from_touch = e.button.which == SDL_TOUCH_MOUSEID;
+        out.cancelled = out.from_touch && out.type == EventType::kMouseUp && impl_->cancelled_touch_up;
         return out;
       case SDL_EVENT_FINGER_DOWN:
       case SDL_EVENT_FINGER_MOTION:

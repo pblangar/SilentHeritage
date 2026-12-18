@@ -51,6 +51,9 @@ struct ScrubTarget {
   std::function<void()> changed;
   // Whether the dial takes clicks now (none: always).
   std::function<bool()> enabled;
+  // Touch-only discrete orders: fixed travel per step, no wheel or acceleration.
+  // Returns the number of available settings at press time (zero-based).
+  std::function<int()> touch_steps = {};
 };
 
 class DialScrubber {
@@ -83,7 +86,7 @@ class DialScrubber {
 
  private:
   enum class Mode : std::uint8_t { kPress, kWheel };
-  std::optional<std::size_t> hit(int x, int y) const;
+  std::optional<std::size_t> hit(int x, int y, bool touch = false) const;
   void notify();
   void give();
   void cancel();

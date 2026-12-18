@@ -259,6 +259,12 @@ bool ChartStation::on_line_end(std::int32_t x, std::int32_t y) const {
 // --- Commands ----------------------------------------------------------------
 
 void ChartStation::start_annotating() {
+  // At the original default position the bottom buttons are inside CLICK.
+  // Leave the full corner available and respect a player-moved panel.
+  raised_tools_ = touch_screen() && panel_pos_.x == 0x16 && panel_pos_.y == 300;
+  if (raised_tools_) {
+    panel_pos_.y = env_.gui.mouse().click_area().top - kSwitchY - 22;
+  }
   saved_click_mode_ = click_mode_;
   click_mode_ = ChartClickMode::kAnnotate;
   set_cursor(kToolCursor);
@@ -268,6 +274,10 @@ void ChartStation::start_annotating() {
 
 void ChartStation::exit_annotating() {
   stop_touchpad();
+  if (raised_tools_ && panel_pos_.x == 0x16 && panel_pos_.y == env_.gui.mouse().click_area().top - kSwitchY - 22) {
+    panel_pos_.y = 300;  // Restore MAP CONTROLS unless the player moved the toolbox.
+  }
+  raised_tools_ = false;
   finish_drawing();
   panels_.request(static_cast<int>(ChartPanel::kMap));
   std::swap(click_mode_, saved_click_mode_);
@@ -398,6 +408,31 @@ bool ChartStation::pinch() {
 
 // --- The pointer ---------------------------------------------------------------
 
+std::optional<ui::Event> ChartStation::tap_target(int x, int y) const {
+  if (env_.modals.modal_active()) {
+    return std::nullopt;
+  }
+  // The map's cached hotspot can cover a panel until the relative cursor
+  // enters it. Look up only the actual button rectangles, independent of hover.
+  const ui::HotspotTable& spots = env_.gui.hotspots();
+  for (int i = static_cast<int>(spots.size()) - 1; i >= 0; --i) {
+    const auto& h = spots[i];
+    if (!h.enabled() || !h.control || x < h.x0 || x > h.x1 || y < h.y0 || y > h.y1) {
+      continue;
+    }
+    const bool exit = h.control == env_.bar.first_station_button() || h.control == panel_exit_;
+    const bool tool = panel() == ChartPanel::kTools && h.owner == panel_dialog_.get() &&
+                      !panels_.locked() && !zoom_box_.is_open() && !env_.gui.mouse().touchpad_pressed();
+    if ((exit || tool) && !h.control->is_disabled(h.sub)) {
+      // Use the same targeted activation as a hotkey. No artificial mouse
+      // press can reach the chart, even when the cursor is over open water.
+      return ui::Event{.flags = ui::kEventKey, .key = ui::kKeyActivate, .x = x, .y = y,
+                       .hotspot = i, .dialog = h.owner, .touchpad = true};
+    }
+  }
+  return std::nullopt;
+}
+
 void ChartStation::sync_touchpad() {
   ui::Mouse& mouse = env_.gui.mouse();
   if (!env_.ui.features.chart_tools || !touch_screen() || env_.modals.modal_active() ||
@@ -405,7 +440,7 @@ void ChartStation::sync_touchpad() {
     stop_touchpad();
   } else if (!mouse.touchpad_active()) {
     const auto pos = pad_cursor_.value_or(std::array{env_.screen().width() / 2, view_.y1() / 2});
-    mouse.start_touchpad(pos[0], pos[1]);
+    mouse.start_touchpad(pos[0], pos[1], [this](int x, int y) { return tap_target(x, y); });
     panels_.force_mouse_move();
     force_overlays_ = true;
   }

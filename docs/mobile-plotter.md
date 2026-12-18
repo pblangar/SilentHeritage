@@ -1,4 +1,4 @@
-# V0.1a.2 — Relative Cursor & Invisible Click
+# V0.1a.3 — Chart taps and engine orders
 
 ## Using Android Extended
 
@@ -10,8 +10,11 @@ A small translucent label appears while CLICK is held.
   another stroke to reach any part of the screen. The cursor stays put.
 - Press CLICK with the other thumb to hold the left mouse button at the
   cursor. Release it to finish a click or a drag. Either thumb can land first.
-- Aim the cross at the map or the arrow at a panel or command bar button.
-  This also works for controls under the CLICK area, including MAP CONTROLS.
+- Tap a **CHART TOOLS** button directly to select it. Tap **EXIT** in
+  PLOT COURSE or **CONN** on the command bar to leave. The cursor stays
+  where you were working. CONN keeps its original destination.
+- The cursor and CLICK still work on the panel, including controls that you
+  have moved into the reserved corner. A tap on open water never places a point.
 - To pan or pinch, **start both fingers outside CLICK**. Crossing the corner
   later is safe. Lift both fingers before starting another gesture.
 
@@ -26,21 +29,49 @@ A small translucent label appears while CLICK is held.
 | Eraser | Aim at the highlighted drawing and click. |
 | Plot course | Check the preview and click once per waypoint. Existing terrain and depth checks apply. |
 
+## Engine orders on the speed dial
+
+With Extended precise dials enabled on Android, start on the speedometer
+and drag horizontally. Moving right advances one order per 12 logical
+pixels. Moving left steps back. A yellow needle and a label show the
+provisional order on a separate, unnumbered arc. Lift to issue the order.
+A tap leaves the order alone. Back or a cancelled drag discards the preview.
+
+| From left to right | Original telegraph codes |
+| --- | --- |
+| Back emergency, full, two thirds, one third | 6, 7, 8, 9 |
+| Stop | 0 |
+| Silent running (submerged only) | 10 |
+| Ahead one third, two thirds, standard, full, flank | 1, 2, 3, 4, 5 |
+
+The speedometer needle still reads the simulated speed. The log still
+reads distance. The telegraph sets a power regime, so the yellow indicator
+uses its own arc and never represents a speed in knots. A change between
+diesels and electric motors during a drag invalidates the pending order.
+The original telegraph, physical mouse, wheel and Classic controls are unchanged.
+
 ## Contact ownership
 
 SDL converts the window coordinates to logical pixels. The chart fills the
 logical frame, 480 rows high. The half-open CLICK rectangle is
-`0 <= x < 112`, `384 <= y < 480`. With a 2340 × 1080 drawable using the full
+`0 <= x < 168`, `384 <= y < 480`. With a 2340 × 1080 drawable using the full
 wide layout, `wide_screen_width` gives 1040 × 480. The corner then covers
-252 × 216 output pixels. Scaling, letterboxing and device insets can change
-this correspondence. The hit test and label share the same logical rectangle.
+378 × 216 output pixels. This adds 50% to the previous area. Scaling,
+letterboxing and device insets can change this correspondence. The hit test and label share the same logical rectangle.
 
 | Starts | Result until release or cancellation |
 | --- | --- |
-| One outside | Move by the change in logical position, 1:1, clamped to the frame. |
+| One outside | Move 1:1, clamped to the frame. A tap starting and ending on the same eligible button activates it on release. |
 | One inside | Hold CLICK even if that thumb slides outside. |
 | One inside and one outside | Hold and move. Lifting only the moving thumb allows another stroke while CLICK stays down. |
 | Two outside | Freeze the cursor at the second down. Pan about the midpoint and zoom by the distance ratio. The last finger stays idle until lifted. |
+
+The default toolbox opens 30 logical pixels higher to keep its buttons
+above CLICK. A moved panel uses its live button rectangles. CLICK retains
+priority in its entire rectangle. A movement of more than four logical
+pixels on either axis cancels a tap even if the contact returns to its
+start. The cursor receives the full movement. A second contact cancels
+tool selection. A direct exit can cancel an unfinished virtual press.
 
 `ui::Mouse` assigns each SDL finger ID at contact start. A contact already
 moving the cursor keeps any movement before the second down. Extra contacts
@@ -65,7 +96,7 @@ assets, dependencies, Classic and the physical mouse controls are unchanged.
 ## Verification
 
 Build Linux Debug with `-DSH_VARIANT=extended` as in [BUILD.md](../BUILD.md).
-Run `build/extended/tests/sh_tests "[precision]"` for the touchpad cases and
+Run `build/extended/tests/sh_tests "[precision],[mobile3]"` for the touchpad cases and
 `ctest --test-dir build/extended -j4 --output-on-failure` for regression
 coverage. Without `SH_DATA`, the tests use synthetic data and skip checks
 requiring original content. The SDL dummy driver checks the wide conversion,
@@ -92,5 +123,12 @@ Back up saves before replacing a previous test installation.
 4. Plot a valid route and attempt to cross land. Check for duplicate points.
    Switch apps during a stroke, use Back and switch stations. Check for
    stuck presses and verify ordinary one-finger scrolling outside these modes.
-5. Check the feel of the corner, thumb reach and possible conflicts with the
-   Android Back gesture on the physical phone. These require hands-on testing.
+5. Tap all seven tools, then start a drag on one and return to it. Verify
+   the drag moves the cursor without selecting. Move the panel and repeat.
+   Try direct EXIT and CONN with the cursor on the far side of the map.
+6. On the gauges and the smaller navigation panels, check the yellow label
+   and needle while dragging, including both directions through STOP. Confirm
+   only on lift, cancel with Back and check SILENT submerged. Verify actual
+   speed continues to change naturally after you give an order.
+7. Check the corner, thumb reach, label legibility and possible conflicts
+   with Android system gestures on the physical phone.

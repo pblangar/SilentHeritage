@@ -576,8 +576,13 @@ void ControlBar::build(const BarConfig& config) {
   const Features& f = env_.ui.features;
   const int above = f.orders_in_bar() ? kTouchAbove : 0;
   int x = bar_width - kButtonWidth;
+  first_station_button_ = nullptr;
   for (const BarButton& b : config.buttons) {
-    dialog_->emplace<SpriteButton>(*this, x, 0, x + kButtonWidth, 0x13, b, SpriteButton::Extras{.above = above, .split = false, .label = {}});
+    auto& button = dialog_->emplace<SpriteButton>(*this, x, 0, x + kButtonWidth, 0x13, b,
+                                                  SpriteButton::Extras{.above = above, .split = false, .label = {}});
+    if (!first_station_button_) {
+      first_station_button_ = &button;
+    }
     x -= kButtonStep;
   }
   if (orders_shown()) {

@@ -139,17 +139,17 @@ TEST_CASE("SDL maps the touchpad corner on a wide Android-sized window", "[wide]
     e.button.windowID = window;
     e.button.which = SDL_TOUCH_MOUSEID;
     e.button.button = SDL_BUTTON_LEFT;
-    e.button.x = 251;
+    e.button.x = 377;
     e.button.y = 865;
     REQUIRE(SDL_PushEvent(&e));
   };
   button(SDL_EVENT_MOUSE_BUTTON_DOWN);
-  finger(SDL_EVENT_FINGER_DOWN, 3, 251, 865);
-  finger(SDL_EVENT_FINGER_DOWN, 7, 253, 865);
-  finger(SDL_EVENT_FINGER_MOTION, 7, 298, 820);
+  finger(SDL_EVENT_FINGER_DOWN, 3, 377, 865);
+  finger(SDL_EVENT_FINGER_DOWN, 7, 379, 865);
+  finger(SDL_EVENT_FINGER_MOTION, 7, 424, 820);
   button(SDL_EVENT_MOUSE_BUTTON_UP);
-  finger(SDL_EVENT_FINGER_CANCELED, 3, 251, 865);
-  finger(SDL_EVENT_FINGER_UP, 7, 298, 820);
+  finger(SDL_EVENT_FINGER_CANCELED, 3, 377, 865);
+  finger(SDL_EVENT_FINGER_UP, 7, 424, 820);
   int fingers = 0;
   while (const auto e = display.poll()) {
     REQUIRE_FALSE(e->from_touch);
@@ -159,7 +159,7 @@ TEST_CASE("SDL maps the touchpad corner on a wide Android-sized window", "[wide]
       CHECK(mouse.touchpad_pressed());
       CHECK(mouse.touches().size() <= 1);
       if (fingers == 1) {
-        CHECK(e->x == 111);
+        CHECK(e->x == 167);
         CHECK(e->y == 384);
       }
     } else if (e->type == EventType::kFingerUp) {

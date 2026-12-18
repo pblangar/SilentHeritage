@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "assets/game_exe.h"
+#include "game/command_bar.h"
 #include "game/mission.h"
 #include "gfx/sprite.h"
 #include "sim/geometry.h"
@@ -405,6 +406,28 @@ Viewport clip_to(const Viewport& out, const ui::Rect& r) {
 
 }  // namespace
 
+namespace {
+
+// Travel from emergency astern to flank ahead. The engine state changes
+// which orders are available, never the meaning of the speedometer's knots.
+struct EngineOrder {
+  int telegraph;
+  const char* label;
+};
+constexpr std::array<EngineOrder, 11> kOrders{{
+    {6, "BACK EMG"}, {7, "BACK FULL"}, {8, "BACK 2/3"}, {9, "BACK 1/3"}, {0, "STOP"},
+    {PlayerSub::kTelegraphSilent, "SILENT"}, {1, "AHD 1/3"}, {2, "AHD 2/3"}, {3, "AHD STD"},
+    {4, "AHD FULL"}, {5, "AHD FLANK"},
+}};
+
+const EngineOrder& engine_order(int step, bool diesel) {
+  // Skip silent running on the surface.
+  const int index = diesel && step >= 5 ? step + 1 : step;
+  return kOrders.at(static_cast<std::size_t>(index));
+}
+
+}  // namespace
+
 // --- The panel --------------------------------------------------------------
 
 // The dial controls (an area of the control vtable 0x101afc whose message
@@ -549,7 +572,7 @@ void NavPanel::open() {
         d.add_dirty(layout_.rudder.rect);
         return true;
       });
-  // The speed dial: shown only (no ordered value).
+  // The speed needle always shows measured motion. The scrubber handles touch orders.
   controls_[3] = &dialog_->emplace<DialControl>(t.speed.rect, false, env_,
                                                 [this](ui::Dialog& d, ui::Msg msg, const ui::Event&, bool) {
                                                   if (msg != ui::Msg::kPaint) {
@@ -715,6 +738,37 @@ void NavPanel::add_scrub_targets() {
       .changed = dirty(4),
       .enabled = {},
   });
+  // A fixed 12 logical pixels per detent, regardless of thumb speed.
+  scrub_index_[3] = scrub_->add({
+      .rect = {},
+      .scale = {.units_per_px = 1.0 / 12, .min = 0, .max = 10, .wrap = false, .snap = 1},
+      .current = [this] {
+        const PlayerSub& p = env_.mission.player();
+        diesel_at_press_ = p.diesel_mode();
+        for (int step = 0; step < (diesel_at_press_ ? 10 : 11); ++step) {
+          if (engine_order(step, diesel_at_press_).telegraph == p.telegraph()) {
+            return step;
+          }
+        }
+        return 4;  // Stop.
+      },
+      .commit = [this](std::int32_t step) {
+        PlayerSub& p = env_.mission.player();
+        const int order = engine_order(step, diesel_at_press_).telegraph;
+        if (diesel_at_press_ != p.diesel_mode() || order == p.telegraph()) {
+          return;
+        }
+        if (order == PlayerSub::kTelegraphSilent) {
+          env_.bar.toggle_silent_running();
+        } else {
+          p.set_telegraph(order);
+        }
+      },
+      .tap = {},
+      .changed = dirty(3),
+      .enabled = [this] { return env_.gui.mouse().edges() == ui::PointerEdges::kNone; },
+      .touch_steps = [this] { return diesel_at_press_ ? 10 : 11; },
+  });
   place_scrub_targets();
 }
 
@@ -726,6 +780,7 @@ void NavPanel::place_scrub_targets() {
   scrub_->set_rect(scrub_index_[0], on_screen(layout_.compass.rect));
   scrub_->set_rect(scrub_index_[1], on_screen(layout_.rudder.rect));
   scrub_->set_rect(scrub_index_[2], on_screen(layout_.depth.rect));
+  scrub_->set_rect(scrub_index_[3], on_screen(layout_.speed.rect));
 }
 
 void NavPanel::event(const ui::Event& event) {
@@ -895,6 +950,28 @@ void NavPanel::draw_speed(const Viewport& out) {
   const MotionState& m = env_.mission.player().motion();
   draw_needle_dial(out, background_, layout_.speed, sprites_, env_.assets.digits, layout_.digit_colours, m.speed_tenths,
                    std::nullopt, m.log_miles);
+  const auto pending = scrub_ ? scrub_->pending(scrub_index_[3]) : std::nullopt;
+  if (!pending) {
+    return;
+  }
+  // Separate, unnumbered order arc on the side away from the thumb.
+  // The original needle, counter and scale still belong to measured speed.
+  const ui::Rect& rect = layout_.speed.rect;
+  const Viewport vp = clip_to(out, rect);
+  const int cx = rect_w(rect) / 2;
+  const int h = env_.assets.msg.height() + 4;
+  const bool top = scrub_->press_y() - out.y0 > (rect.y0 + rect.y1) / 2;
+  const int y = top ? 2 : rect_h(rect) - h - 24;
+  const auto yellow = ui::nearest_colour(env_.palette, 255, 230, 32);
+  const auto back = ui::nearest_colour(env_.palette, 16, 16, 16);
+  const int last = diesel_at_press_ ? 9 : 10;
+  const auto angle = [last](int step) { return -800 + step * 1600 / last; };
+  ui::fill_rect(vp, cx - 22, y, cx + 22, y + 21, back);
+  for (int i = 0; i <= last; ++i) {
+    ui::draw_ghost_needle(vp, cx, y + 20, angle(i), i == 4 ? 15 : 17, 18, yellow);
+  }
+  ui::draw_ghost_needle(vp, cx, y + 20, angle(*pending), 0, 14, yellow);
+  ui::draw_readout(vp, cx, y + 22, env_.assets.msg, engine_order(*pending, diesel_at_press_).label, yellow, back);
 }
 
 void NavPanel::draw_depth(const Viewport& out) {

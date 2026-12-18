@@ -267,7 +267,8 @@ class NavPanel : public StationPanel {
   // Extended `precise_dials`: the scrubber, its dials' indices (compass,
   // helm, depth) and the ghosts' colour.
   std::unique_ptr<ui::DialScrubber> scrub_;
-  std::array<std::size_t, 3> scrub_index_{};
+  std::array<std::size_t, 4> scrub_index_{};
+  bool diesel_at_press_ = false;
   std::uint8_t ghost_ = 0;
 };
 

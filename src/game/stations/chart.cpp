@@ -2201,6 +2201,7 @@ void ChartStation::close_panel_dialogs() {
   if (panel_dialog_) {
     panel_dialog_->close();
     panel_dialog_.reset();
+    panel_exit_ = nullptr;
   }
   compression_control_ = nullptr;
   clock_control_ = nullptr;
@@ -2354,7 +2355,7 @@ std::unique_ptr<ui::Dialog> ChartStation::make_plot_panel() {
       [this] { return env_.options.chart_follow_sub != 0 ? kCentreFollow : kCentre; }, kCentreFollow,
       [this] { center_button(); });
   d->emplace<FollowButton>(*this, ui::Rect{0x108, 0x2b, 0x112, 0x3f});
-  d->emplace<ui::Button>(0xc, 0x2d, 0x41, std::string(env_.exe.c_string(text::kExit)), [this](int) {
+  panel_exit_ = &d->emplace<ui::Button>(0xc, 0x2d, 0x41, std::string(env_.exe.c_string(text::kExit)), [this](int) {
     exit_plotting();
     return ui::kResultAccept;
   });
@@ -2379,11 +2380,15 @@ void ChartStation::add_zoom_buttons(ui::Dialog& d, int dx) {
 
 void ChartStation::add_panel_switch(ui::Dialog& d, int x, int y, ChartPanel panel) {
   const std::uint8_t frame = panel == ChartPanel::kMap ? kMapControlsButton : kNavigationButton;
-  d.emplace<SpriteButton>(*this, ui::Rect{x, y, x + 0x47, y + 0x14}, env_.assets.global, [frame] { return frame; },
-                          static_cast<std::uint8_t>(frame + 1), [this, panel] {
-                            exit_annotating();
-                            panels_.request(static_cast<int>(panel));
-                          });
+  auto& button = d.emplace<SpriteButton>(
+      *this, ui::Rect{x, y, x + 0x47, y + 0x14}, env_.assets.global, [frame] { return frame; },
+      static_cast<std::uint8_t>(frame + 1), [this, panel] {
+        exit_annotating();
+        panels_.request(static_cast<int>(panel));
+      });
+  if (panel == ChartPanel::kMap) {
+    panel_exit_ = &button;
+  }
 }
 
 std::unique_ptr<ui::Dialog> ChartStation::make_bar_map_panel() {

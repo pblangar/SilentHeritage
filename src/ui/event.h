@@ -119,6 +119,7 @@ struct Event {
   int wheel = 0;
   // Virtual mouse edges and motion from a relative touchpad. A cancelled
   // release drops the press without activating the control beneath it.
+  bool from_touch = false;  // SDL's emulated mouse, distinct from a physical mouse.
   bool touchpad = false;
   bool cancelled = false;
 

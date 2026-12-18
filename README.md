@@ -100,7 +100,9 @@ many more quality-of-life improvements and new content to the game.
   Android Extended turns CHART TOOLS and PLOT COURSE into a
   [relative touchpad](docs/mobile-plotter.md). Slide one thumb to aim,
   press the lower-left corner with the other to click, or hold it to draw.
-  Start both fingers outside that corner to scroll and zoom.
+  Start both fingers outside that corner to scroll and zoom. Tap a toolbox
+  button, EXIT or CONN directly. On the speed dial, drag horizontally to
+  preview a telegraph order and release to confirm.
 - **Chart zooming:** zoom the chart smoothly with the mouse wheel or a
   two-finger pinch.
 - **Command bar on the chart:** the chart shows the command bar like the

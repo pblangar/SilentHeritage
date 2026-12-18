@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "gfx/sprite.h"
+#include "ui/drag_gesture.h"
 
 namespace sh::ui {
 
@@ -40,14 +41,15 @@ bool Mouse::reaches(int x, int y) const {
   return in_band(y) ? x >= band_->left && x <= band_->right : x >= 0 && x < width_;
 }
 
-void Mouse::update(int x, int y, std::uint8_t buttons, std::uint8_t shift, bool from_touch) {
+void Mouse::update(int x, int y, std::uint8_t buttons, std::uint8_t shift, bool from_touch, bool cancelled) {
   if (pad_ && from_touch) {
     return;  // SDL also emulates a mouse with the first finger.
   }
-  update_pointer(x, y, buttons, shift, false);
+  update_pointer(x, y, buttons, shift, false, from_touch, cancelled);
 }
 
-void Mouse::update_pointer(int x, int y, std::uint8_t buttons, std::uint8_t shift, bool touchpad) {
+void Mouse::update_pointer(int x, int y, std::uint8_t buttons, std::uint8_t shift, bool touchpad,
+                           bool from_touch, bool cancelled) {
   const std::uint8_t old_buttons = buttons_;
   buttons_ = buttons & (kButtonLeft | kButtonRight | kButtonMiddle);
   bool moved = false;
@@ -73,6 +75,8 @@ void Mouse::update_pointer(int x, int y, std::uint8_t buttons, std::uint8_t shif
     Event e;
     e.flags = flags;
     e.touchpad = touchpad;
+    e.from_touch = from_touch;
+    e.cancelled = cancelled;
     e.shift = shift;
     e.buttons = buttons_;
     e.x = x_;
@@ -116,11 +120,12 @@ void Mouse::post_wheel(int notches, std::uint8_t shift) {
   events_->post(e);
 }
 
-void Mouse::start_touchpad(int x, int y) {
+void Mouse::start_touchpad(int x, int y, TapTarget target) {
   if (pad_) {
     return;
   }
   pad_ = Touchpad{};
+  tap_target_ = std::move(target);
   touches_.clear();
   pointer_x_ = x_ = std::clamp(x, 0, width_ - 1);
   pointer_y_ = y_ = std::clamp(y, 0, height_ - 1);
@@ -132,6 +137,7 @@ void Mouse::stop_touchpad() {
     if (pad_->click) {
       buttons_ &= ~kButtonLeft;
     }
+    tap_target_ = {};
     pad_.reset();
     touches_.clear();
   }
@@ -167,6 +173,14 @@ void Mouse::touch(std::int64_t id, int x, int y, bool down) {
   }
   for (Touch& t : touches_) {
     if (t.id == id) {
+      // Hold small finger jitter on a button. Crossing the threshold
+      // transfers the full delta, even when the finger later returns.
+      if (pad_ && pad_->tap) {
+        if (std::abs(x - t.x) <= kDragThreshold && std::abs(y - t.y) <= kDragThreshold) {
+          return;
+        }
+        pad_->tap.reset();
+      }
       const int dx = x - t.x;
       const int dy = y - t.y;
       t.x = x;
@@ -183,6 +197,7 @@ void Mouse::touch(std::int64_t id, int x, int y, bool down) {
     if (!down || !reaches(x, y) || pad_->navigating) {
       return;
     }
+    pad_->tap.reset();
     if (click_area().contains(x, y)) {
       if (!pad_->click && (buttons_ & kButtonLeft) == 0) {
         pad_->click = id;
@@ -196,18 +211,22 @@ void Mouse::touch(std::int64_t id, int x, int y, bool down) {
       }
       pad_->navigating = true;
       pad_->pinch_start = std::array{touches_.front(), Touch{id, x, y}};
+    } else if (tap_target_) {
+      pad_->tap = tap_target_(x, y);
     }
   }
   touches_.push_back({id, x, y});
 }
 
-void Mouse::lift(std::int64_t id, bool cancelled) {
+void Mouse::lift(std::int64_t id, bool cancelled, std::optional<std::array<int, 2>> at) {
   if (pad_ && pad_->click == id) {
     if (cancelled) {
       interrupt_touch();
     } else {
       pad_->click.reset();
-      update_pointer(x_, y_, buttons_ & ~kButtonLeft, 0, true);
+      // Only an exit can be armed while CLICK is down. Releasing CLICK
+      // before the exit finger must not finish the pending map gesture.
+      update_pointer(x_, y_, buttons_ & ~kButtonLeft, 0, true, false, pad_->tap.has_value());
     }
     return;
   }
@@ -218,6 +237,17 @@ void Mouse::lift(std::int64_t id, bool cancelled) {
     } else if (touches_.empty()) {
       pad_->navigating = false;
       pad_->pinch_start.reset();
+      if (const auto tap = std::exchange(pad_->tap, std::nullopt)) {
+        const auto end = at.value_or(std::array{tap->x, tap->y});
+        const auto target = tap_target_(end[0], end[1]);
+        if (target && target->dialog == tap->dialog && target->hotspot == tap->hotspot &&
+            std::abs(end[0] - tap->x) <= kDragThreshold && std::abs(end[1] - tap->y) <= kDragThreshold) {
+          if (pad_->click) {
+            interrupt_touch();  // A direct exit cancels any virtual press first.
+          }
+          events_->post(*tap);
+        }
+      }
     }
   }
 }
