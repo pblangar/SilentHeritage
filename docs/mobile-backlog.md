@@ -1,6 +1,6 @@
 # Silent Heritage Mobile — Backlog de mejoras
 
-> **Documento vivo** · Última revisión: **17 de diciembre de 2026** · Repositorio de trabajo: [pblangar/SilentHeritage](https://github.com/pblangar/SilentHeritage) · Rama estable: `main`.
+> **Documento vivo** · Última revisión: **18 de diciembre de 2026** · Repositorio de trabajo: [pblangar/SilentHeritage](https://github.com/pblangar/SilentHeritage) · Rama estable: `main`.
 >
 > **Propósito:** registrar ideas, problemas, decisiones y criterios de aceptación. **No** es un plan cerrado de releases. Cada mejora se asignará a una versión cuando se conozca su alcance, dependencia y resultado de pruebas.
 
@@ -41,6 +41,8 @@
 | UX-006 | UX | Afinar mando táctil de rumbo, timón, profundidad y telégrafo | P2 | Idea / revisión sobre controles precisos existentes | Por decidir |
 | UX-007 | UX | Lupa de precisión para anotaciones y waypoints del mapa | P2 | Idea | Por decidir |
 | UX-008 | UX | Acceso ergonómico a compresión temporal | P2 | Idea | Por decidir |
+| UX-010 | UX | Muesca lateral desplegable de navegación entre estaciones, sin interferir con plóter activo | P1 | Definido conceptualmente; prototipo pendiente | Por decidir |
+| UX-011 | UX | Evaluar integración de botones flotantes secundarios en menú lateral y paneles contextuales | P2 | Idea / subordinada a UX-010 | Por decidir |
 | UX-009 | UX | Estación de escucha / hidrófonos con rumbos acústicos y registros de contacto | P1 | Idea técnica; requiere prototipo y revisión UX | Por decidir |
 | AUD-001 | AUD | Música ambiental naval: referencia BSO *La caza del Octubre Rojo* | P2 | Idea / revisar derechos y arquitectura de audio | Por decidir |
 | VIS-001 | VIS | Estados de mar 0/1/2 visualmente reconocibles | P1 | Por investigar / prototipo | Por decidir |
@@ -63,12 +65,14 @@
 | CAR-007 | CAR | Eventos de carrera de tripulación y decisiones de personal | P2 | Idea / requiere reglas y datos | Por decidir |
 | CAR-008 | CAR | Objetivos de patrulla más variados y consecuencias | P2 | Idea / analizar misiones ya existentes | Por decidir |
 | CAR-009 | CAR | Contexto de guerra del Pacífico que evoluciona con el calendario | P2 | Idea | Por decidir |
+| CAR-011 | CAR | Órdenes dinámicas, misiones secundarias y decisiones de patrulla | P1 | Idea / auditoría de campaña pendiente | Por decidir |
 | CAR-010 | CAR | Camarote del capitán como espacio narrativo y centro de carrera | P2 | Propuesta conceptual, condicionada a otras funciones | Por decidir |
 | SIM-001 | SIM | Persistencia de consecuencias en el mundo de campaña | P3 | Exploratorio / cambio mayor | Sin asignar |
 | SIM-002 | SIM | Búsqueda antisubmarina de escoltas basada en incertidumbre y datos del contacto | P1 | Investigación / evaluación comparativa | Por decidir |
 | SIM-003 | SIM | Respuestas de mercantes y convoyes más creíbles y variadas | P2 | Investigación | Por decidir |
 | SIM-004 | SIM | Decisiones de ataque con cargas y abandono de persecución | P1 | Investigación / balance | Por decidir |
 | SIM-005 | SIM | Coordinación acotada de escoltas, convoyes y aviones | P2 | Exploratorio / investigar comunicaciones | Por decidir |
+| SIM-007 | SIM | Auditoría histórica de doctrina naval japonesa y estadounidense frente al comportamiento actual | P1 | Por investigar | Por decidir |
 | SIM-006 | SIM | Variación de comportamiento enemigo por calidad, equipo y periodo | P2 | Investigación histórica y técnica | Por decidir |
 | AND-001 | AND | Guardado, carga y reanudación robustos en Android | P1 | Idea / auditoría | Por decidir |
 | AND-002 | AND | Legibilidad y compatibilidad con pantallas/resoluciones | P2 | Idea | Por decidir |
@@ -120,6 +124,19 @@
 - **Riesgos:** `StationId` / `kStationCount` / mapeo SH.EXE de 11 estaciones, guardados, accesos del CONN, ubicación gráfica de una estación nueva y derechos de recursos originales; considerar página secundaria de estación existente antes de añadir ID nuevo. No reutilizar la consola radar como si fuese sonar.
 - **Aceptación:** lectura de rumbos correcta frente a heading del jugador; actualización y caducidad de contactos sin filtrar información no detectada; funcionamiento de sensores, IA, audio, chart y guardados intacto; experiencia táctil S23 validada.
 - **Prioridad/estado/release:** P1 · Idea técnica, no implementada · Sin asignar.
+
+#### UX-010 — Navegación global mediante muesca lateral (referencia Silent Hunter II/III)
+- **Objetivo:** acceso rápido a estaciones desde una pequeña pestaña/muesca en el borde izquierdo, presente en las estaciones compatibles, que abre un menú vertical con iconos y nombres; seleccionar destino cambia de estación y cierra el panel; pulsar fuera lo cierra.
+- **Exclusión esencial:** en el modo activo de herramientas del plóter, la muesca debe desaparecer o quedar completamente deshabilitada y no interceptar ningún gesto, trazo, CLICK, zoom ni selección. No alterar la interfaz ni la lógica del plóter durante su uso.
+- **Implementación:** reutilizar navegación y StationId existentes; capa de UI común y reversible, sin tocar imágenes centrales ni hotspots originales cuando esté cerrada. Verificar entrada/salida del modo de herramientas, rotación/resoluciones, cambio de estación y pulsaciones simultáneas.
+- **Aceptación:** navegación fiable entre estaciones; ningún toque perdido en plóter activo; panel cerrado discreto; sin regresiones en Classic, ratón o guardados; validar en Galaxy S23.
+- **Plan:** prototipo después del paquete táctil UX-002 a UX-005; no mezclar en V0.1a.3.
+- **Prioridad/estado/release:** P1 · Diseño conceptual acordado · Sin asignar.
+
+#### UX-011 — Consolidación opcional de controles flotantes
+- **Idea:** evaluar qué botones flotantes añadidos por Extended pueden integrarse en el menú desplegable para mejorar limpieza visual. Separar navegación de herramientas táctiles; no ocultar controles imprescindibles durante trazado.
+- **Condición:** probar primero UX-010 y conservar funcionalidad actual hasta validar alternativa; no retirar ni mover controles del plóter activo.
+- **Prioridad/estado/release:** P2 · Idea dependiente de UX-010 · Sin asignar.
 
 ### Música y ambientación sonora
 
@@ -263,6 +280,15 @@
 - Considerar objetivos secundarios opcionales que introduzcan verdaderos dilemas de riesgo, combustible, torpedos y exposición.
 - No premiar solo tonelaje hundido.
 
+#### CAR-011 — Misiones y órdenes dinámicas de patrulla
+- **Problema:** patrullas de carrera repetitivas centradas en permanecer en un área y hundir tonelaje.
+- **Diseño:** combinar interdicción histórica con reconocimiento, vigilancia, rescate de aviadores, recogida/desembarco de personal y operaciones especiales, solo donde existan sistemas o se justifique ampliarlos. Distinguir objetivos principales, secundarios y oportunidades emergentes.
+- **Dinamismo:** órdenes de radio durante la patrulla, inteligencia incompleta sobre rutas/convoyes, cambios plausibles de destino, ventanas temporales y decisiones sobre combustible, torpedos, riesgo y regreso a base; no garantizar encuentros artificialmente.
+- **Evaluación:** valorar cumplimiento, información obtenida, supervivencia y retorno, además de tonelaje; consecuencias narrativas/carrera coherentes con CAR-001/005/008/009.
+- **Primero auditar:** generación de misiones, eventos, comunicaciones, condiciones de victoria, resultados y persistencia en Extended; separar capacidades existentes de nuevas. Evitar sobrecargar de eventos o alterar ritmo de navegación.
+- **Aceptación:** patrullas con decisiones significativas y resultados verificables; no crear objetivos imposibles por falta de mecánica; reproducibilidad, compatibilidad de guardados y pruebas en S23.
+- **Prioridad/estado/release:** P1 · Idea por investigar · Sin asignar.
+
 #### CAR-009 — Una guerra que progresa
 - Primera etapa: contexto histórico y boletines del Pacífico acordes con fecha y zona, cambios en recursos y amenazas ya modeladas.
 - Segunda etapa (opcional): eventos de campaña que condicionan futuras operaciones.
@@ -315,6 +341,13 @@
 - **Prueba:** mismo encuentro contra distintos tipos y niveles, sin introducir capacidades históricamente anacrónicas.
 - **Prioridad/estado/release:** P2 · Investigación · Sin asignar.
 
+#### SIM-007 — Auditoría de doctrina naval histórica y comportamiento simulado
+- **Alcance:** investigar tácticas documentadas de escoltas y convoyes japoneses, patrullas aéreas y procedimientos de la tripulación submarina estadounidense; contrastar manuales, informes de patrulla y fuentes primarias con estados y decisiones reales del motor.
+- **Método:** matriz fuente histórica → conducta observada en código/escenario → diferencia demostrada → propuesta de regla y pruebas. Separar evidencia, inferencia y elección de diseño; considerar equipamiento, año, errores humanos y límites de información.
+- **Primer caso:** pérdida de contacto acústico: última marcación, antigüedad, incertidumbre, decisiones de búsqueda, reataque o retorno al convoy. Verificar primero si la simplificación existe.
+- **Restricciones:** no introducir LLM en tiempo real ni mejorar dificultad mediante omnisciencia; no cambiar física o sensores salvo iniciativa aparte. Prototipos Extended y regresión frente a IA original.
+- **Prioridad/estado/release:** P1 · Investigación histórica/técnica · Sin asignar.
+
 **Regla de desarrollo IA:** no incorporar ML/LLM como controlador operativo; empezar por instrumentar trazas de estados, registrar semilla y escenarios de referencia, hacer una modificación acotada por vez y comparar dificultad, coherencia, rendimiento, guardado/carga y regresión en Classic. Cualquier nueva regla, Extended-only y controlada por configuración, evitando introducir nuevos campos en `ROSTER<n>.SAV` sin plan de compatibilidad.
 
 ### Plataforma, QA y publicación
@@ -339,10 +372,11 @@
 ## 4. Dependencias y orden sugerido de exploración (no releases)
 
 1. **Cerrar controles táctiles**: UX-002 → UX-003 → UX-004 → UX-005; validar sobre UX-001.
-2. **Prototipo visual comparativo del mar**: VIS-001 + investigar VIS-003; luego VIS-002/VIS-004 si aportan valor.
-3. **Progresión de carrera de bajo riesgo**: CAR-001 (historial) → CAR-002/CAR-003 (desafíos y colección) → CAR-005 (alto mando).
-4. **Progresión profunda**: CAR-006/CAR-007 (tripulación), CAR-008/CAR-009 (operaciones/guerra), evaluar SIM-001 más adelante.
-5. **Periscopio**: VIS-005 se puede estudiar en paralelo con la línea visual, con pruebas geométricas específicas.
+2. **Navegación lateral**: prototipo UX-010 tras validar UX-002 a UX-005; UX-011 solo si no perjudica plóter.
+3. **Prototipo visual comparativo del mar**: VIS-001 + investigar VIS-003; luego VIS-002/VIS-004 si aportan valor.
+4. **Progresión de carrera de bajo riesgo**: CAR-001 (historial) → CAR-002/CAR-003 (desafíos y colección) → CAR-005 (alto mando).
+5. **Progresión profunda**: CAR-006/CAR-007 (tripulación), CAR-008/CAR-009 (operaciones/guerra), evaluar SIM-001 más adelante.
+6. **Periscopio**: VIS-005 se puede estudiar en paralelo con la línea visual, con pruebas geométricas específicas.
 
 ## 5. Registro de decisiones
 
@@ -361,6 +395,10 @@
 | 2026-12-18 | IA enemiga: primero medir búsqueda, ataques y reacción de convoyes ya existentes; evitar enemigos omniscientes, cambios a Classic o aumentos indiscriminados de agresividad. |
 | 2026-12-18 | Explorar música ambiental inspirada en la atmósfera de *La caza del Octubre Rojo* (AUD-001); la BSO comercial no se incluirá en una APK pública sin licencia. |
 | 2026-12-18 | Investigar identidad visual del submarino por clase (VIS-011), empezando por cubierta/torreta/armamento y sin rediseñar interiores genéricos sin evidencia. |
+
+| 2026-12-18 | Menú lateral de navegación UX-010 inspirado en SH II/III: muesca izquierda en estaciones, completamente inactiva durante uso de herramientas del plóter; no incluir en siguiente paquete V0.1a.3. UX-011 evalúa posteriormente retirar controles flotantes redundantes. |
+| 2026-12-18 | Auditar doctrina histórica (SIM-007) y simplificación de incertidumbre tras pérdida de contacto antes de modificar IA; evaluar plausibilidad, no solo agresividad. |
+| 2026-12-18 | Carrera: estudiar misiones más variadas y órdenes dinámicas (CAR-011), inteligencia incompleta, decisiones de riesgo y evaluación más allá de tonelaje, sin convertir cada patrulla en cadena de eventos. |
 
 ## 6. Registro de releases (pendiente de planificación)
 
