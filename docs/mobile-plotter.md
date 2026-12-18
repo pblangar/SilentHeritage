@@ -29,13 +29,17 @@ A small translucent label appears while CLICK is held.
 | Eraser | Aim at the highlighted drawing and click. |
 | Plot course | Check the preview and click once per waypoint. Existing terrain and depth checks apply. |
 
-## Engine orders on the speed dial
+## Engine orders on the telegraph
 
-With Extended precise dials enabled on Android, start on the speedometer
-and drag horizontally. Moving right advances one order per 12 logical
-pixels. Moving left steps back. A yellow needle and a label show the
-provisional order on a separate, unnumbered arc. Lift to issue the order.
-A tap leaves the order alone. Back or a cancelled drag discards the preview.
+With Extended precise dials enabled on Android, hold the original engine
+telegraph. Its yellow lever and label show the current order immediately.
+Slide right to advance one order per 12 logical pixels or left to step
+back. Vertical movement and finger speed do not change the step size.
+Lift to confirm. Back or a cancelled drag discards the preview.
+
+A short tap (under 0.3 seconds, within the usual four-pixel tolerance)
+selects the original position under the finger on release. Holding still
+or dragging less than a full step leaves the order unchanged.
 
 | From left to right | Original telegraph codes |
 | --- | --- |
@@ -44,11 +48,11 @@ A tap leaves the order alone. Back or a cancelled drag discards the preview.
 | Silent running (submerged only) | 10 |
 | Ahead one third, two thirds, standard, full, flank | 1, 2, 3, 4, 5 |
 
-The speedometer needle still reads the simulated speed. The log still
-reads distance. The telegraph sets a power regime, so the yellow indicator
-uses its own arc and never represents a speed in knots. A change between
+The preview uses the original lever sprite for each order. SILENT shares
+the AHD 1/3 position, so check the label while selecting. A change between
 diesels and electric motors during a drag invalidates the pending order.
-The original telegraph, physical mouse, wheel and Classic controls are unchanged.
+The speedometer is read-only. Its needle shows actual speed and its log
+shows distance. Physical mouse, wheel and Classic controls are unchanged.
 
 ## Contact ownership
 
@@ -126,9 +130,9 @@ Back up saves before replacing a previous test installation.
 5. Tap all seven tools, then start a drag on one and return to it. Verify
    the drag moves the cursor without selecting. Move the panel and repeat.
    Try direct EXIT and CONN with the cursor on the far side of the map.
-6. On the gauges and the smaller navigation panels, check the yellow label
-   and needle while dragging, including both directions through STOP. Confirm
-   only on lift, cancel with Back and check SILENT submerged. Verify actual
-   speed continues to change naturally after you give an order.
+6. On the gauges and the smaller navigation panels, hold the telegraph.
+   Check its yellow lever and label, step both ways through STOP, release
+   to confirm and try cancelling with Back. Check SILENT submerged. Drag
+   on the speedometer and verify there is no selector or change of order.
 7. Check the corner, thumb reach, label legibility and possible conflicts
    with Android system gestures on the physical phone.

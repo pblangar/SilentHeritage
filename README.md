@@ -101,8 +101,7 @@ many more quality-of-life improvements and new content to the game.
   [relative touchpad](docs/mobile-plotter.md). Slide one thumb to aim,
   press the lower-left corner with the other to click, or hold it to draw.
   Start both fingers outside that corner to scroll and zoom. Tap a toolbox
-  button, EXIT or CONN directly. On the speed dial, drag horizontally to
-  preview a telegraph order and release to confirm.
+  button, EXIT or CONN directly.
 - **Chart zooming:** zoom the chart smoothly with the mouse wheel or a
   two-finger pinch.
 - **Command bar on the chart:** the chart shows the command bar like the
@@ -115,6 +114,8 @@ many more quality-of-life improvements and new content to the game.
 - **Turning the views:** drag the bridge, periscope, TBT or deck gun view to
   turn it, and flick it to keep it turning for a moment.
 - **Precise dials:** drag a dial sideways to set its value.
+  On Android, hold the engine telegraph and drag horizontally to preview
+  one order at a time. Release to confirm.
 - **Command bar:** the ORDERS button can sit in the bottom bar, float as in
   the Classic version, or be hidden.
 - **Live ORDERS panel:** on touch screens, the ORDERS panel shows the

@@ -221,15 +221,14 @@ class NavPanel : public StationPanel {
   const NavTemplate& layout() const { return layout_; }
   // The depth ordered on the dial (0x11c67c), -1 none.
   std::int32_t dial_ordered_depth() const { return ordered_depth_; }
-  // The precise setting of the compass, helm and depth dials (extended
-  // `precise_dials`), null when off.
+  // The precise dials (including the touch telegraph), null when off.
   const ui::DialScrubber* scrubber() const { return scrub_.get(); }
 
  private:
   class DialControl;
-  // The original presses of the compass, helm and depth dials at `e`;
-  // each returns whether the order changed.
+  // Original dial presses at `e`. Each returns whether the order changed.
   bool click_compass(const ui::Event& e);
+  bool click_telegraph(const ui::Event& e);
   bool click_rudder(const ui::Event& e);
   bool click_depth(const ui::Event& e);
   // Registers the dials with `scrub_` (screen rectangles kept by
@@ -265,7 +264,7 @@ class NavPanel : public StationPanel {
   bool last_course_mode_ = false;
   std::int32_t engage_count_ = 0;
   // Extended `precise_dials`: the scrubber, its dials' indices (compass,
-  // helm, depth) and the ghosts' colour.
+  // helm, depth, telegraph) and the ghosts' colour.
   std::unique_ptr<ui::DialScrubber> scrub_;
   std::array<std::size_t, 4> scrub_index_{};
   bool diesel_at_press_ = false;

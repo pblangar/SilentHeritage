@@ -1279,6 +1279,41 @@ void pad_click(ControlRig& rig, std::array<int, 2> at) {
 
 }  // namespace
 
+TEST_CASE("The telegraph follows the chart navigation panel between touchpad sessions", "[controls][mobile3]") {
+  SH_REQUIRE_INSTALL(install);
+  ControlRig rig(install);
+  rig.screen->env().ui.features.precise_dials = true;
+  ChartStation& chart = open_touch_chart(rig);
+  ui::Mouse& mouse = rig.gui.mouse();
+  tap_button(rig, on_tools(chart, kNavigationSwitch));
+  REQUIRE(chart.panel() == ChartPanel::kNavigation);
+  REQUIRE_FALSE(mouse.touchpad_active());
+  const auto initial = chart.saved_panels().xy;
+  drag(rig, {initial[2] + 60, initial[3] + 10}, {initial[2] + 260, initial[3] + 10});
+  const auto pos = chart.saved_panels().xy;
+  REQUIRE(pos[2] != initial[2]);
+  const auto nav = nav_template(rig.exe, NavPanelSite::kChart);
+  const int x = pos[2] + nav.telegraph.x;
+  const int y = pos[3] + nav.telegraph.y;
+  auto& player = rig.mission().player();
+  player.set_telegraph(PlayerSub::kTelegraphStop);
+  mouse.update(x, y, ui::kButtonLeft, 0, true);
+  rig.frames(2);
+  REQUIRE(chart.capturing());
+  mouse.update(x - 12, y, ui::kButtonLeft, 0, true);
+  rig.frames(2);
+  CHECK(player.telegraph() == PlayerSub::kTelegraphStop);
+  mouse.update(x - 12, y, 0, 0, true);
+  rig.frames(2);
+  CHECK(player.telegraph() == 9);  // Back 1/3.
+  CHECK_FALSE(chart.capturing());
+  rig.click(pos[2] + 0xb3 + 36, pos[3] + 0x146 + 10);
+  rig.frames(2);
+  REQUIRE(mouse.touchpad_active());
+  CHECK(chart.panel() == ChartPanel::kTools);
+  CHECK(chart.annotations().empty());
+}
+
 TEST_CASE("Direct tool taps keep the relative cursor and reject drags and pinches", "[precision][mobile3]") {
   SH_REQUIRE_INSTALL(install);
   ControlRig rig(install);
