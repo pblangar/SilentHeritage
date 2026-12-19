@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "assets/game_exe.h"
+#include "game/command_bar.h"
 #include "game/mission.h"
 #include "gfx/sprite.h"
 #include "sim/geometry.h"
@@ -405,6 +406,27 @@ Viewport clip_to(const Viewport& out, const ui::Rect& r) {
 
 }  // namespace
 
+namespace {
+
+// Travel from emergency astern to flank ahead in telegraph order.
+struct EngineOrder {
+  int telegraph;
+  const char* label;
+};
+constexpr std::array<EngineOrder, 11> kOrders{{
+    {6, "BACK EMG"}, {7, "BACK FULL"}, {8, "BACK 2/3"}, {9, "BACK 1/3"}, {0, "STOP"},
+    {PlayerSub::kTelegraphSilent, "SILENT"}, {1, "AHD 1/3"}, {2, "AHD 2/3"}, {3, "AHD STD"},
+    {4, "AHD FULL"}, {5, "AHD FLANK"},
+}};
+
+const EngineOrder& engine_order(int step, bool diesel) {
+  // Skip silent running on the surface.
+  const int index = diesel && step >= 5 ? step + 1 : step;
+  return kOrders.at(static_cast<std::size_t>(index));
+}
+
+}  // namespace
+
 // --- The panel --------------------------------------------------------------
 
 // The dial controls (an area of the control vtable 0x101afc whose message
@@ -512,22 +534,9 @@ void NavPanel::open() {
   controls_[1] = &dialog_->emplace<DialControl>(
       t.telegraph.rect, true, env_, [this](ui::Dialog& d, ui::Msg msg, const ui::Event& e, bool pressed) {
         if (msg == ui::Msg::kPress) {
-          if (pressed) {
+          if (pressed || !click_telegraph(e)) {
             return false;
           }
-          const int mx = e.x - d.x() - layout_.telegraph.rect.x0;
-          const int my = e.y - d.y() - layout_.telegraph.rect.y0;
-          // Outside the click map the original reads an error code; such a
-          // click is ignored here.
-          if (!telegraph_mask_.contains(mx, my) || telegraph_mask_.at(mx, my) == 0) {
-            return false;
-          }
-          PlayerSub& p = env_.mission.player();
-          const std::int32_t order = telegraph_mask_.at(mx, my) - 1;
-          if (order == p.telegraph()) {
-            return false;
-          }
-          p.set_telegraph(order);
         } else if (msg != ui::Msg::kPaint) {
           return false;
         }
@@ -549,7 +558,7 @@ void NavPanel::open() {
         d.add_dirty(layout_.rudder.rect);
         return true;
       });
-  // The speed dial: shown only (no ordered value).
+  // The speed needle always shows measured motion.
   controls_[3] = &dialog_->emplace<DialControl>(t.speed.rect, false, env_,
                                                 [this](ui::Dialog& d, ui::Msg msg, const ui::Event&, bool) {
                                                   if (msg != ui::Msg::kPaint) {
@@ -641,6 +650,22 @@ bool NavPanel::click_compass(const ui::Event& e) {
   return changed;
 }
 
+bool NavPanel::click_telegraph(const ui::Event& e) {
+  const int mx = e.x - dialog_->x() - layout_.telegraph.rect.x0;
+  const int my = e.y - dialog_->y() - layout_.telegraph.rect.y0;
+  if (!telegraph_mask_.contains(mx, my)) {
+    return false;
+  }
+  // The original click map encodes the ten lever positions as colours 1..10.
+  const int order = telegraph_mask_.at(mx, my) - 1;
+  PlayerSub& p = env_.mission.player();
+  if (order < 0 || order >= PlayerSub::kTelegraphSilent || order == p.telegraph()) {
+    return false;
+  }
+  p.set_telegraph(order);
+  return true;
+}
+
 bool NavPanel::click_rudder(const ui::Event& e) {
   const std::optional<std::int32_t> step = rudder_step_at(e.x - layout_.rudder.rect.x0 - dialog_->x());
   if (!step) {
@@ -715,6 +740,41 @@ void NavPanel::add_scrub_targets() {
       .changed = dirty(4),
       .enabled = {},
   });
+  // The touch telegraph starts at the current order, wherever the thumb lands.
+  scrub_index_[3] = scrub_->add({
+      .rect = {},
+      .scale = {},
+      .current = [this] {
+        const PlayerSub& p = env_.mission.player();
+        diesel_at_press_ = p.diesel_mode();
+        for (int step = 0; step < (diesel_at_press_ ? 10 : 11); ++step) {
+          if (engine_order(step, diesel_at_press_).telegraph == p.telegraph()) {
+            return step;
+          }
+        }
+        return 4;  // Stop.
+      },
+      .commit = [this](std::int32_t step) {
+        PlayerSub& p = env_.mission.player();
+        const int order = engine_order(step, diesel_at_press_).telegraph;
+        if (diesel_at_press_ != p.diesel_mode() || order == p.telegraph()) {
+          return;
+        }
+        if (order == PlayerSub::kTelegraphSilent) {
+          env_.bar.toggle_silent_running();
+        } else {
+          p.set_telegraph(order);
+        }
+      },
+      .tap = [this](const ui::Event& e) {
+        if (diesel_at_press_ == env_.mission.player().diesel_mode()) {
+          click_telegraph(e);
+        }
+      },
+      .changed = dirty(1),
+      .enabled = [this] { return env_.gui.mouse().edges() == ui::PointerEdges::kNone; },
+      .touch_steps = [this] { return diesel_at_press_ ? 10 : 11; },
+  });
   place_scrub_targets();
 }
 
@@ -726,6 +786,7 @@ void NavPanel::place_scrub_targets() {
   scrub_->set_rect(scrub_index_[0], on_screen(layout_.compass.rect));
   scrub_->set_rect(scrub_index_[1], on_screen(layout_.rudder.rect));
   scrub_->set_rect(scrub_index_[2], on_screen(layout_.depth.rect));
+  scrub_->set_rect(scrub_index_[3], on_screen(layout_.telegraph.rect));
 }
 
 void NavPanel::event(const ui::Event& event) {
@@ -854,6 +915,31 @@ void NavPanel::draw_telegraph(const Viewport& out) {
   compose(out, background_, t.rect, [&](const Viewport& vp) {
     draw_sprite_clipped(vp, sprites_.frame(static_cast<std::size_t>(frame)), t.x - t.rect.x0, t.y - t.rect.y0);
   });
+  if (const auto pending = scrub_ ? scrub_->pending(scrub_index_[3]) : std::nullopt) {
+    const EngineOrder& order = engine_order(*pending, diesel_at_press_);
+    // Each position has its own lever sprite. SILENT shares AHD 1/3's
+    // position, so keep the order label visible as on COURSE and DEPTH.
+    const auto lever = telegraph_frame(t, order.telegraph);
+    const Viewport vp = clip_to(out, t.rect);
+    const int x = t.x - t.rect.x0;
+    const int y = t.y - t.rect.y0;
+    if (layout_.sprites == kGauges.sprites) {
+      // GAUGES lever frames can include opaque dial background. Draw just
+      // the arrow at the original 42 px radius, in either lighting mode.
+      // Frame offsets 0..5 run clockwise from STOP, 6..9 run back to STOP.
+      constexpr std::array<int, 10> angles{0, 300, 600, 900, 1200, 1500, 2400, 2700, 3000, 3300};
+      const int angle = angles.at(static_cast<std::size_t>(lever - t.base_frame));
+      const auto point = [=](int dx, int dy) {
+        const auto p = fx::point_rotate_scale({dx, dy}, {0, 0}, Angle10(angle));
+        return ui::Point{x + p.x, y + p.y};
+      };
+      ui::draw_ghost_needle(vp, x, y, angle, 0, 35, ghost_);
+      ui::fill_triangle(vp, point(0, -42), point(-4, -34), point(4, -34), ghost_);
+    } else {
+      ui::draw_ghost_sprite(vp, sprites_.frame(static_cast<std::size_t>(lever)), x, y, 0, ghost_);
+    }
+    draw_readout(out, t.rect, order.label);
+  }
 }
 
 void NavPanel::draw_rudder(const Viewport& out) {

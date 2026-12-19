@@ -625,6 +625,186 @@ void hold(test::ControlRig& rig, int x, int y, std::uint8_t buttons) {
 
 }  // namespace
 
+TEST_CASE("The touch telegraph previews discrete orders and commits on release", "[controls][mobile3]") {
+  SH_REQUIRE_INSTALL(install);
+  test::ControlRig rig(install);
+  rig.screen->env().ui.features.precise_dials = true;
+  ui::Mouse& mouse = rig.gui.mouse();
+  mouse.set_edges(ui::PointerEdges::kNone);
+  auto& gauges = open_gauges(rig);
+  const auto& lever = gauges.panel()->layout().telegraph;
+  const auto& speed_dial = gauges.panel()->layout().speed;
+  auto& player = rig.mission().player();
+  // Freeze simulated time so a speed change cannot be hidden by acceleration.
+  ++rig.screen->env().ui.pause;
+  const auto input = [&](int dx, bool down, bool cancelled = false) {
+    mouse.update(lever.x + dx, lever.y, down ? ui::kButtonLeft : 0, 0, true, cancelled);
+    rig.frames(2);
+  };
+  for (const bool submerged : {false, true}) {
+    CAPTURE(submerged);
+    player.motion().position.y = -(submerged ? 100 : player.sub().draft_ft) * kUnitsPerFoot;
+    auto ctx = rig.mission().sim().context();
+    player.init(ctx);
+    REQUIRE(player.diesel_mode() == !submerged);
+    const auto speed = player.motion().speed_tenths;
+    const auto orders = submerged ? std::vector{6, 7, 8, 9, 0, 10, 1, 2, 3, 4, 5}
+                                  : std::vector{6, 7, 8, 9, 0, 1, 2, 3, 4, 5};
+    for (int i = 0; i < static_cast<int>(orders.size()); ++i) {
+      CAPTURE(i);
+      player.set_telegraph(PlayerSub::kTelegraphStop);
+      input(0, true);
+      REQUIRE(gauges.capturing());
+      CHECK(gauges.panel()->scrubber()->pending(3) == 4);
+      const int dx = (i - 4) * 12;
+      if (dx == 0) {
+        input(12, true);
+      }
+      input(dx, true);
+      CHECK(player.telegraph() == PlayerSub::kTelegraphStop);
+      CHECK(gauges.panel()->scrubber()->pending(3) == i);
+      CHECK(player.motion().speed_tenths == speed);
+      input(dx, false);
+      CHECK_FALSE(gauges.capturing());
+      CHECK(player.telegraph() == orders[static_cast<std::size_t>(i)]);
+      CHECK(player.motion().speed_tenths == speed);
+    }
+  }
+  player.set_telegraph(0);
+  input(0, true);
+  input(0, false);
+  CHECK(player.telegraph() == 0);
+  const auto dial_pixels = [&](const ui::Rect& rect) {
+    std::vector<std::uint8_t> pixels;
+    for (int y = rect.y0; y <= rect.y1; ++y) {
+      for (int x = rect.x0; x <= rect.x1; ++x) {
+        pixels.push_back(rig.screen_image.at(x, y));
+      }
+    }
+    return pixels;
+  };
+  const auto before = dial_pixels(lever.rect);
+  const auto speed_before = dial_pixels(speed_dial.rect);
+  input(0, true);
+  const auto held = dial_pixels(lever.rect);
+  CHECK(held != before);
+  CHECK(rig.screen_image.at(lever.x, lever.y) == ui::ghost_colour(rig.screen->env().palette));
+  CHECK(dial_pixels(speed_dial.rect) == speed_before);
+  rig.frames(8);
+  input(0, false);
+  CHECK(player.telegraph() == 0);
+  CHECK(dial_pixels(lever.rect) == before);
+  input(0, true);
+  input(24, true);
+  CHECK(dial_pixels(lever.rect) != held);
+  CHECK(dial_pixels(speed_dial.rect) == speed_before);
+  input(24, false, true);
+  CHECK(player.telegraph() == 0);
+  CHECK(dial_pixels(lever.rect) == before);
+  input(0, true);
+  input(36, true);
+  rig.gui.events().post(ui::Event{.cancelled = true});  // Lost focus without a mouse release.
+  rig.frames(2);
+  CHECK_FALSE(gauges.capturing());
+  input(36, false);
+  CHECK(player.telegraph() == 0);
+  input(0, true);
+  input(-24, true);
+  rig.key(ui::kKeyEsc);
+  input(-24, false);
+  CHECK_FALSE(gauges.capturing());
+  CHECK(player.telegraph() == 0);
+  CHECK(dial_pixels(lever.rect) == before);
+  // The speedometer is read-only for a touch, a physical mouse and the wheel.
+  const auto& d = speed_dial;
+  mouse.update(d.cx, d.cy, ui::kButtonLeft, 0, true);
+  rig.frames(2);
+  CHECK_FALSE(gauges.capturing());
+  mouse.update(d.cx + 36, d.cy, ui::kButtonLeft, 0, true);
+  rig.frames(2);
+  CHECK_FALSE(gauges.capturing());
+  CHECK(dial_pixels(speed_dial.rect) == speed_before);
+  CHECK(dial_pixels(lever.rect) == before);
+  mouse.update(d.cx + 36, d.cy, 0, 0, true);
+  rig.frames(2);
+  CHECK(player.telegraph() == 0);
+  hold(rig, d.cx, d.cy, ui::kButtonLeft);
+  hold(rig, d.cx + 36, d.cy, ui::kButtonLeft);
+  hold(rig, d.cx + 36, d.cy, 0);
+  mouse.post_wheel(3, 0);
+  rig.frames(12);
+  CHECK(player.telegraph() == 0);
+}
+
+TEST_CASE("The GAUGES telegraph shows a thin arrow in normal and red light", "[controls][mobile3]") {
+  SH_REQUIRE_INSTALL(install);
+  for (const bool red : {false, true}) {
+    CAPTURE(red);
+    test::ControlRig rig(install);
+    auto& env = rig.screen->env();
+    rig.options.auto_red_lights = 0;
+    env.ui.rig_for_red = red;
+    env.ui.features.precise_dials = true;
+    rig.gui.mouse().set_edges(ui::PointerEdges::kNone);
+    rig.frames(1);
+    rig.settle();
+    rig.click(170, 140);  // GAUGES hotspot in CONN.
+    rig.frames(3);
+    rig.settle();
+    auto* gauges = dynamic_cast<GaugesStation*>(rig.screen->loop().open_station());
+    REQUIRE(gauges != nullptr);
+    REQUIRE(env.ui.rig_for_red == red);
+    ++env.ui.pause;
+    auto& player = rig.mission().player();
+    player.set_telegraph(PlayerSub::kTelegraphStop);
+    rig.frames(3);
+    const auto& t = gauges->panel()->layout().telegraph;
+    const auto ink = ui::ghost_colour(env.palette);
+    const Image8 before = rig.screen_image;
+    const auto check_arrow = [&](int steps, int dx, int dy) {
+      CAPTURE(steps);
+      rig.gui.mouse().update(t.x + steps * 12, t.y, ui::kButtonLeft, 0, true);
+      rig.frames(2);
+      REQUIRE(gauges->capturing());
+      CHECK(rig.screen_image.at(t.x + dx, t.y + dy) == ink);
+      // The lever frames can contain opaque dial pixels. Only the narrow
+      // shaft and tip should change here, clear of the order label.
+      int changed = 0;
+      for (int y = t.y - 43; y <= t.y + 43; ++y) {
+        for (int x = t.x - 43; x <= t.x + 43; ++x) {
+          changed += rig.screen_image.at(x, y) != before.at(x, y);
+        }
+      }
+      CHECK(changed <= 180);
+      CHECK(player.telegraph() == PlayerSub::kTelegraphStop);
+    };
+    check_arrow(0, 0, -39);  // STOP
+    check_arrow(player.diesel_mode() ? 3 : 4, 39, 0);  // AHD STD
+    check_arrow(-3, -39, 0);  // BACK FULL
+    rig.gui.mouse().update(t.x - 36, t.y, 0, 0, true, true);
+    rig.frames(2);
+    CHECK(rig.screen_image.at(t.x - 39, t.y) == before.at(t.x - 39, t.y));
+  }
+}
+
+TEST_CASE("Classic leaves the speed dial read-only for a touch drag", "[controls][mobile3]") {
+  SH_REQUIRE_INSTALL(install);
+  test::ControlRig rig(install);
+  auto& mouse = rig.gui.mouse();
+  mouse.set_edges(ui::PointerEdges::kNone);
+  auto& gauges = open_gauges(rig);
+  const auto& d = gauges.panel()->layout().speed;
+  const int order = rig.mission().player().telegraph();
+  mouse.update(d.cx, d.cy, ui::kButtonLeft, 0, true);
+  rig.frames(1);
+  mouse.update(d.cx + 36, d.cy, ui::kButtonLeft, 0, true);
+  rig.frames(1);
+  CHECK_FALSE(gauges.capturing());
+  mouse.update(d.cx + 36, d.cy, 0, 0, true);
+  rig.frames(2);
+  CHECK(rig.mission().player().telegraph() == order);
+}
+
 TEST_CASE("controls: the gauges' depth dial takes a dragged order", "[controls][stations]") {
   SH_REQUIRE_INSTALL(install);
   test::ControlRig rig(install);

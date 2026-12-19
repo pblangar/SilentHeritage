@@ -181,6 +181,63 @@ TEST_CASE("controls: a dial press without a drag is the original click", "[contr
   CHECK(dial.commits.empty());
 }
 
+TEST_CASE("Touch orders advance only on full steps and stop at either end", "[controls][mobile3]") {
+  FakeDial dial;
+  dial.order = 4;
+  ui::DialScrubber s;
+  auto target = dial.target();
+  target.touch_steps = [] { return 10; };
+  const auto i = s.add(target);
+  CHECK_FALSE(s.event(press(150, 150), 0));
+  CHECK_FALSE(s.event(wheel(150, 150, 1), 0));
+  auto down = press(150, 150);
+  down.from_touch = true;
+  REQUIRE(s.event(down, 0));
+  CHECK(s.pending(i) == 4);
+  const auto move = [&](int dx, int expected) {
+    CAPTURE(dx);
+    CHECK(s.event(drag_to(150 + dx, 350), 1));
+    CHECK(s.pending(i) == expected);
+    CHECK(dial.commits.empty());
+  };
+  move(0, 4);  // Vertical travel, speed and time have no effect.
+  move(11, 4);
+  move(12, 5);
+  move(23, 5);
+  move(24, 6);
+  move(13, 6);
+  move(12, 5);
+  move(0, 4);
+  move(-11, 4);
+  move(-12, 3);
+  move(-103, 0);
+  move(-92, 0);
+  move(-91, 1);
+  move(109, 9);
+  move(98, 9);
+  move(97, 8);
+  CHECK(s.event(release(247, 350), 2));
+  CHECK(dial.commits == std::vector<std::int32_t>{8});
+  CHECK_FALSE(s.pending(i));
+  CHECK(dial.taps.empty());
+
+  // A short tap keeps the original click. A stationary hold or a drag
+  // short of the first step never selects the order beneath the finger.
+  REQUIRE(s.event(down, 10));
+  CHECK(s.event(release(150, 150), 18));
+  REQUIRE(dial.taps.size() == 1);
+  REQUIRE(s.event(down, 20));
+  CHECK(s.event(release(150, 150), 65));
+  REQUIRE(s.event(down, 70));
+  CHECK(s.event(drag_to(161, 150), 71));
+  CHECK(s.event(release(161, 150), 72));
+  CHECK(dial.taps.size() == 1);
+  CHECK(dial.commits.size() == 1);
+  REQUIRE(s.event(down, 80));
+  CHECK(s.event(mouse(ui::kEventMoved | ui::kEventLeftUp, 138, 150, 0), 81));
+  CHECK(dial.commits == std::vector<std::int32_t>{8, 7});
+}
+
 TEST_CASE("controls: a dial drag back to its start gives nothing", "[controls]") {
   FakeDial dial;
   ui::DialScrubber s;

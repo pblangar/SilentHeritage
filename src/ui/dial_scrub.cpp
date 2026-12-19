@@ -17,6 +17,11 @@ namespace {
 constexpr std::uint8_t kShiftKeys = kShiftLeft | kShiftRight;
 constexpr double kFineRate = 0.1;
 
+// A discrete touch drag must travel a full step in either direction.
+// Only a short stationary tap may select directly from the click map.
+constexpr int kTouchStepPixels = 12;
+constexpr std::uint32_t kTouchTapTicks = 30;
+
 bool inside(const Rect& r, int x, int y) { return x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1; }
 
 }  // namespace
@@ -33,10 +38,10 @@ void DialScrubber::clear() {
   drag_.end();
 }
 
-std::optional<std::size_t> DialScrubber::hit(int x, int y) const {
+std::optional<std::size_t> DialScrubber::hit(int x, int y, bool touch) const {
   for (std::size_t i = 0; i < targets_.size(); ++i) {
     const ScrubTarget& t = targets_[i];
-    if (inside(t.rect, x, y) && (!t.enabled || t.enabled())) {
+    if ((!t.touch_steps || touch) && inside(t.rect, x, y) && (!t.enabled || t.enabled())) {
       return i;
     }
   }
@@ -116,34 +121,60 @@ bool DialScrubber::event(const Event& event, std::uint32_t tick) {
     return true;
   }
   if (target_ && mode_ == Mode::kPress) {
+    const bool discrete = static_cast<bool>(targets_[*target_].touch_steps);
+    if (event.cancelled && discrete) {
+      cancel();
+      return true;
+    }
     if ((flags & (kEventRightDown | kEventRightUp)) != 0) {
       cancel();
       swallow_ = (event.buttons & (kButtonLeft | kButtonRight)) != 0;
       return true;
     }
-    if ((flags & kEventLeftUp) != 0) {
+    const bool released = (flags & kEventLeftUp) != 0;
+    if (discrete && (flags & kEventMoved) != 0) {
+      // Include motion delivered with the release. Keep sub-step travel
+      // in pixels so rounding cannot advance a lever half a step early.
+      touch_remainder_ += drag_.move(event.x, event.y, tick);
+      const auto before = value_->value();
+      value_->add(touch_remainder_ / kTouchStepPixels);
+      touch_remainder_ %= kTouchStepPixels;
+      const auto after = value_->value();
+      if ((after == value_->scale().min && touch_remainder_ < 0) ||
+          (after == value_->scale().max && touch_remainder_ > 0)) {
+        touch_remainder_ = 0;
+      }
+      if (!released && after != before) {
+        notify();
+      }
+    }
+    if (released) {
       if (drag_.dragging()) {
         give();
       } else {
         const std::size_t index = *target_;
         const Event press = press_;
-        target_.reset();
-        value_.reset();
-        drag_.end();
-        if (targets_[index].tap) {
+        if (discrete) {
+          cancel();  // Clear the preview even when the lever never moved.
+        } else {
+          target_.reset();
+          value_.reset();
+          drag_.end();
+        }
+        if ((!discrete || tick - touch_press_tick_ < kTouchTapTicks) && targets_[index].tap) {
           targets_[index].tap(press);
         }
       }
       return true;
     }
-    if ((flags & kEventMoved) != 0) {
+    if (!discrete && (flags & kEventMoved) != 0) {
       const bool was = drag_.dragging();
       const int step = drag_.move(event.x, event.y, tick);
       if (drag_.dragging()) {
         const std::int32_t before = value_->value();
         const double fine = (event.shift & kShiftKeys) != 0 ? kFineRate : 1.0;
-        value_->add(step * value_->scale().units_per_px * scrub_acceleration(drag_.speed_x(tick)) *
-                    scrub_precision(drag_.dy()) * fine);
+        const double rate = scrub_acceleration(drag_.speed_x(tick)) * scrub_precision(drag_.dy()) * fine;
+        value_->add(step * value_->scale().units_per_px * rate);
         if (!was || value_->value() != before) {
           notify();
         }
@@ -152,7 +183,7 @@ bool DialScrubber::event(const Event& event, std::uint32_t tick) {
     return true;
   }
   if ((flags & kEventLeftDown) != 0) {
-    const std::optional<std::size_t> i = hit(event.x, event.y);
+    const std::optional<std::size_t> i = hit(event.x, event.y, event.from_touch);
     if (!i) {
       return false;
     }
@@ -162,8 +193,19 @@ bool DialScrubber::event(const Event& event, std::uint32_t tick) {
     target_ = *i;
     mode_ = Mode::kPress;
     press_ = event;
-    value_.emplace(targets_[*i].scale, targets_[*i].current());
+    const auto& target = targets_[*i];
+    const auto current = target.current();
+    ScrubScale scale = target.scale;
+    if (target.touch_steps) {
+      scale.max = target.touch_steps() - 1;
+      touch_remainder_ = 0;
+      touch_press_tick_ = tick;
+    }
+    value_.emplace(scale, current);
     drag_.press(event.x, event.y, tick);
+    if (target.touch_steps) {
+      notify();
+    }
     return true;
   }
   return false;
@@ -176,7 +218,7 @@ void DialScrubber::process(std::uint32_t tick) {
 }
 
 std::optional<std::int32_t> DialScrubber::pending(std::size_t index) const {
-  if (!target_ || *target_ != index || (mode_ == Mode::kPress && !drag_.dragging())) {
+  if (!target_ || *target_ != index || (mode_ == Mode::kPress && !drag_.dragging() && !targets_[index].touch_steps)) {
     return std::nullopt;
   }
   return value_->value();

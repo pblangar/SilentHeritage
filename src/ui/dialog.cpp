@@ -256,7 +256,7 @@ void Dialog::handle_event(const Event& event) {
       if (hover_ == pressed_index_) {
         if (hover_ != -1) {
           pending_msg_ = Msg::kRelease;
-          pending_activate_ = true;
+          pending_activate_ = !(event.touchpad && event.cancelled);
           target_index_ = pressed_index_;
         }
       } else if (prev_hover_ == pressed_index_ && prev_hover_ != -1) {

@@ -7,6 +7,7 @@
 #include <SDL3/SDL_log.h>
 #include <SDL3/SDL_stdinc.h>
 
+#include <array>
 #include <cstdio>
 #include <ctime>
 #include <deque>
@@ -349,7 +350,7 @@ class GameApp final : public FrontendHost, public EditorRunner {
     // game's goes back to it instead, so that the cursor drawn stays on the
     // real one.
     const ui::Mouse& mouse = gui.mouse();
-    if (!headless_ && pointer_.gui == &gui &&
+    if (!headless_ && !mouse.touchpad_active() && pointer_.gui == &gui &&
         (mouse.pointer_x() != pointer_.x || mouse.pointer_y() != pointer_.y)) {
       if (display_.pointer_warp_refused()) {
         feed(gui, InputEvent{.type = EventType::kMouseMove, .x = pointer_.x, .y = pointer_.y});
@@ -365,9 +366,16 @@ class GameApp final : public FrontendHost, public EditorRunner {
     // A touch presses only where this GUI takes the pointer: beside a
     // 640-wide station, the command bar's band but not the side fill.
     display_.set_touch_reach([&mouse](int x, int y) { return mouse.reaches(x, y); });
+    const auto sync_touchpad = [&] {
+      const ClipRect r = mouse.click_area();
+      const ScreenRect area{r.left, r.top, r.right - r.left + 1, r.bottom - r.top + 1};
+      display_.set_touchpad(mouse.touchpad_active() ? std::optional{area} : std::nullopt, mouse.touchpad_pressed());
+    };
+    sync_touchpad();
     while (const std::optional<InputEvent> e = display_.poll()) {
       feed(gui, *e);
     }
+    sync_touchpad();
     pointer_ = {.gui = &gui, .x = mouse.pointer_x(), .y = mouse.pointer_y()};
     // The charts' edge scrolling: only the very edges when the pointer is
     // held in the fullscreen picture, none on touch screens (not in the
@@ -507,6 +515,12 @@ class GameApp final : public FrontendHost, public EditorRunner {
   // Feeds one input event to the GUI the way the INT 9 / INT 33h handlers
   // feed the original's event queue.
   void feed(ui::Gui& gui, const InputEvent& e) {
+    if ((e.type == EventType::kFocusLost || (e.type == EventType::kFingerUp && e.cancelled)) &&
+        !gui.mouse().touchpad_active() && options_.features.precise_dials &&
+        gui.mouse().edges() == ui::PointerEdges::kNone && (buttons_ & ui::kButtonLeft) != 0) {
+      // Also handle interruptions that arrive without an emulated mouse up.
+      gui.events().post(ui::Event{.cancelled = true});
+    }
     switch (e.type) {
       case EventType::kQuit:
         // The window closed or the system ends the program: back here on
@@ -516,6 +530,8 @@ class GameApp final : public FrontendHost, public EditorRunner {
         }
         throw QuitRequested();
       case EventType::kFocusLost:
+        gui.mouse().interrupt_touch();
+        [[fallthrough]];
       case EventType::kFocusGained:
 #ifdef SDL_PLATFORM_ANDROID
         // SDLActivity reports the background only once the activity is
@@ -556,16 +572,16 @@ class GameApp final : public FrontendHost, public EditorRunner {
         } else if (e.type == EventType::kMouseUp) {
           buttons_ &= static_cast<std::uint8_t>(~bit);
         }
-        gui.mouse().update(e.x, e.y, buttons_, bios_shift_state(mods_));
+        gui.mouse().update(e.x, e.y, buttons_, bios_shift_state(mods_), e.from_touch, e.cancelled);
         break;
       }
       case EventType::kFingerDown:
       case EventType::kFingerMove:
         // The charts' finger scrolling and the extended chart's pinch.
-        gui.mouse().touch(e.finger, e.x, e.y);
+        gui.mouse().touch(e.finger, e.x, e.y, e.type == EventType::kFingerDown);
         break;
       case EventType::kFingerUp:
-        gui.mouse().lift(e.finger);
+        gui.mouse().lift(e.finger, e.cancelled, std::array{e.x, e.y});
         break;
       case EventType::kMouseWheel:
         // The original had no wheel; the precise dials and the extended
