@@ -1,7 +1,9 @@
 name: Build Extended APK (experimental)
 
 on:
-  workflow_call:
+  pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       release_tag:
@@ -12,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: mobile-extended-${{ github.workflow }}-${{ inputs.release_tag != '' && 'release' || github.ref }}
+  group: mobile-extended-${{ github.event_name }}-${{ inputs.release_tag != '' && 'release' || github.ref }}
   cancel-in-progress: false
 
 defaults:
@@ -21,6 +23,7 @@ defaults:
 
 jobs:
   android-extended:
+    if: github.repository == 'pblangar/SilentHeritage' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     outputs:

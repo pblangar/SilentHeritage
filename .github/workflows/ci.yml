@@ -1,6 +1,6 @@
 # PRs and pushes to main run engine tests and build packages for verification.
-# The Mobile fork runs Extended tests and builds its Android APK. The upstream
-# repository keeps its full matrix. Both paths run without signing secrets.
+# The Mobile fork runs Extended engine tests here and checks its APK in
+# build-extended-apk.yml. Upstream keeps its full matrix.
 name: ci
 
 on:
@@ -80,7 +80,3 @@ jobs:
     with:
       version: 0.0.0-ci.${{ github.run_number }}
       version-code: "1"
-
-  android-apk:
-    if: github.repository == 'pblangar/SilentHeritage'
-    uses: ./.github/workflows/build-extended-apk.yml

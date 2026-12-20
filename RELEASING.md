@@ -7,19 +7,21 @@ release and Homebrew jobs skip this fork.
 
 ## Mobile CI
 
-On each pull request and push to `main` in this fork, `ci.yml` runs two
-checks with read-only repository access. It can also be run manually.
+On each pull request and push to `main` in this fork, two workflows run
+with read-only repository access. Either can also be run manually.
 
 | Check | Runner | Coverage |
 | --- | --- | --- |
-| `test (extended)` | Ubuntu 24.04 | Extended engine test suite on synthetic game data with ASan and UBSan. Tests that require original game data are skipped. |
-| `android-apk / android-extended` | Ubuntu 24.04 | Release tooling tests, one Android Extended APK for arm64-v8a and x86_64, and verification of the manifest, archive contents, alignment and debug signature. Uploads the verified APK with license notices. |
+| `test (extended)` in `ci.yml` | Ubuntu 24.04 | Extended engine test suite on synthetic game data with ASan and UBSan. Tests that require original game data are skipped. |
+| `android-extended` in `build-extended-apk.yml` | Ubuntu 24.04 | Release tooling tests, one Android Extended APK for arm64-v8a and x86_64, and verification of the manifest, archive contents, alignment and debug signature. Uploads the verified APK with license notices. |
 
-The Android check calls `build-extended-apk.yml` as a reusable workflow. The
-workflow has no independent push trigger. With a release tag, explicitly
-dispatch it from `main` to prepare a signed draft using the procedure below.
-Without a tag, a manual dispatch can build a test APK from a feature branch
-before it has a PR. The signing job only runs on approved release dispatches.
+`build-extended-apk.yml` is the only Android build path in this fork.
+A push to a branch with an open PR triggers the APK through the PR event.
+The push trigger applies only to `main`. With a release tag, explicitly
+dispatch the workflow from `main` to prepare a signed draft using the
+procedure below. Without a tag, a manual dispatch builds a test APK from a
+feature branch before it has a PR. The signing job only runs on approved
+release dispatches.
 
 Keep both check names in any required status checks for `main`. Where branch
 protection is not configured, a repository maintainer can require them in
