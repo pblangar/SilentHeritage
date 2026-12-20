@@ -1,8 +1,12 @@
 # Changelog
 
-## Mobile [0.1.0]
+Mobile 0.9.0 records the validated touch baseline. Navigation Panel V1 is
+planned for the 1.0.0 release candidates. Its changes will be recorded after
+implementation and review.
 
-First Silent Heritage Mobile release. This version covers the
+## Mobile [0.9.0]
+
+Android Extended baseline. This version covers the
 Android Extended touch changes integrated in PR #2 and validated on the Galaxy S23.
 
 - Added a relative precision cursor and an invisible CLICK zone for drawing and
