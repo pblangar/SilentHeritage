@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "assets/patrol_zones.h"
+#include "game/mobile_navigation.h"
 #include "game/stations/cabin.h"
 #include "game/stations/chart.h"
 #include "game/stations/conn.h"
@@ -178,6 +179,47 @@ bool MissionScreen::frame(std::int32_t timer_ticks) {
   mission_->set_paused(ui_.pause > 0);
   gui.mouse().draw(gui.screen());
   return true;
+}
+
+bool MissionScreen::mobile_navigation_available() const {
+  const Station* station = loop_.open_station();
+  if (!in_play() || mission_->end_code() != 0 || station == nullptr ||
+      station != stations_.get(stations_.current()) || station->capturing() || setup_.gui.mouse().touchpad_active()) {
+    return false;
+  }
+  const auto* chart = dynamic_cast<const ChartStation*>(station);
+  return chart == nullptr || !chart->blocks_mobile_navigation();
+}
+
+void MissionScreen::mobile_navigate(NavigationAction action) {
+  if (!mobile_navigation_available()) {
+    return;
+  }
+  switch (action) {
+    case NavigationAction::kConn:
+      if (stations_.current() != StationId::kConn) {
+        bar_.run(HotkeyAction::kStationConn);
+      }
+      break;
+    case NavigationAction::kPeriscope:
+      bar_.run(HotkeyAction::kStationPeriscope);
+      break;
+    case NavigationAction::kChart:
+      bar_.run(HotkeyAction::kStationChart);
+      break;
+    case NavigationAction::kOrders:
+      if (bar_.on_orders) {
+        // The same presentation and callbacks as ORDERS in the command
+        // bar. Anchor it to the left of the bar after dismissing navigation.
+        bar_.on_orders({0, kCommandBarTop, 71, kScreenHeight - 1});
+      }
+      break;
+    case NavigationAction::kCrewLog:
+      if (ui_.features.crew_log) {
+        bar_.open_crew_log();
+      }
+      break;
+  }
 }
 
 std::int32_t MissionScreen::finish() {

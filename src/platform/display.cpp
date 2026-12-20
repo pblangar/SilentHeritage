@@ -114,6 +114,10 @@ struct Display::Impl {
   CommandPanel* panel = nullptr;
   std::unique_ptr<CommandPanelView> panel_view;
   bool panel_shown = true;
+  std::function<bool(const InputEvent&)> overlay_input;
+  SDL_Texture* overlay_texture = nullptr;
+  SDL_FRect overlay_dst{};
+  std::vector<std::uint32_t> overlay_pixels;
   bool fullscreen = false;
   // The area the mouse is confined to (`confine_mouse`).
   std::optional<WindowRect> mouse_rect;
@@ -485,6 +489,96 @@ struct Display::Impl {
     SDL_SetRenderDrawBlendMode(renderer, blend);
   }
 
+  void upload_overlay(const IndexedOverlay* overlay) {
+    overlay_dst = {};
+    if (overlay == nullptr) {
+      return;
+    }
+    const auto& image = overlay->image;
+    const auto w = static_cast<float>(image.width());
+    const auto h = static_cast<float>(image.height());
+    float old_w = 0;
+    float old_h = 0;
+    if (overlay_texture != nullptr) {
+      SDL_GetTextureSize(overlay_texture, &old_w, &old_h);
+    }
+    if (old_w != w || old_h != h) {
+      SDL_DestroyTexture(overlay_texture);
+      overlay_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
+                                          image.width(), image.height());
+      if (overlay_texture == nullptr) {
+        sdl_fail("SDL_CreateTexture(overlay)");
+      }
+      SDL_SetTextureBlendMode(overlay_texture, SDL_BLENDMODE_BLEND);
+      SDL_SetTextureScaleMode(overlay_texture, SDL_SCALEMODE_NEAREST);
+    }
+    overlay_pixels.resize(image.pixels().size());
+    std::ranges::transform(image.pixels(), overlay_pixels.begin(), [&](std::uint8_t index) {
+      const auto c = overlay->palette.colors[index];
+      return index == 0 ? 0u : (0xff000000u | (std::uint32_t{c.r} << 16) | (std::uint32_t{c.g} << 8) | c.b);
+    });
+    SDL_UpdateTexture(overlay_texture, nullptr, overlay_pixels.data(), image.width() * 4);
+    overlay_dst = {static_cast<float>(overlay->x), static_cast<float>(overlay->y), w, h};
+  }
+
+  bool filter_overlay_event(const SDL_Event& event) {
+    if (!overlay_input) {
+      return false;
+    }
+    InputEvent input;
+    switch (event.type) {
+      case SDL_EVENT_WINDOW_FOCUS_LOST:
+      case SDL_EVENT_WILL_ENTER_BACKGROUND:
+        input.type = EventType::kFocusLost;
+        return overlay_input(input);
+      case SDL_EVENT_WINDOW_FOCUS_GAINED:
+        input.type = EventType::kFocusGained;
+        return overlay_input(input);
+      case SDL_EVENT_KEY_DOWN:
+        input.type = EventType::kKeyDown;
+        return overlay_input(input);
+      case SDL_EVENT_FINGER_DOWN:
+      case SDL_EVENT_FINGER_MOTION:
+      case SDL_EVENT_FINGER_UP:
+      case SDL_EVENT_FINGER_CANCELED: {
+        if (event.tfinger.touchID == SDL_MOUSE_TOUCHID || event.tfinger.touchID == SDL_PEN_TOUCHID) {
+          return false;
+        }
+        SDL_Event logical = event;
+        SDL_ConvertEventToRenderCoordinates(renderer, &logical);
+        input.type = event.type == SDL_EVENT_FINGER_DOWN     ? EventType::kFingerDown
+                     : event.type == SDL_EVENT_FINGER_MOTION ? EventType::kFingerMove
+                                                             : EventType::kFingerUp;
+        input.x = static_cast<int>(std::floor(logical.tfinger.x));
+        input.y = static_cast<int>(std::floor(logical.tfinger.y));
+        input.finger = static_cast<std::int64_t>(event.tfinger.fingerID);
+        input.cancelled = event.type == SDL_EVENT_FINGER_CANCELED;
+        return overlay_input(input);
+      }
+      case SDL_EVENT_MOUSE_MOTION:
+      case SDL_EVENT_MOUSE_BUTTON_DOWN:
+      case SDL_EVENT_MOUSE_BUTTON_UP: {
+        SDL_Event logical = event;
+        SDL_ConvertEventToRenderCoordinates(renderer, &logical);
+        if (event.type == SDL_EVENT_MOUSE_MOTION) {
+          input.type = EventType::kMouseMove;
+          input.x = static_cast<int>(std::floor(logical.motion.x));
+          input.y = static_cast<int>(std::floor(logical.motion.y));
+          input.from_touch = event.motion.which == SDL_TOUCH_MOUSEID;
+        } else {
+          input.type = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? EventType::kMouseDown : EventType::kMouseUp;
+          input.x = static_cast<int>(std::floor(logical.button.x));
+          input.y = static_cast<int>(std::floor(logical.button.y));
+          input.from_touch = event.button.which == SDL_TOUCH_MOUSEID;
+          input.button = to_button(event.button.button);
+        }
+        return overlay_input(input);
+      }
+      default:
+        return false;
+    }
+  }
+
   // Shows the picture's texture and the command button.
   void render() {
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
@@ -502,6 +596,9 @@ struct Display::Impl {
       SDL_RenderTexture(renderer, bottom_texture, nullptr, &bottom);
     }
     draw_click_area();
+    if (overlay_dst.w > 0) {
+      SDL_RenderTexture(renderer, overlay_texture, nullptr, &overlay_dst);
+    }
     render_cursor(x);
     if (panel_view && panel_shown) {
       sync_panel_window();
@@ -611,13 +708,14 @@ Display::~Display() {
       SDL_DestroyTexture(t);
     }
   }
+  SDL_DestroyTexture(impl_->overlay_texture);
   SDL_DestroyTexture(impl_->texture);
   SDL_DestroyRenderer(impl_->renderer);
   SDL_DestroyWindow(impl_->window);
   SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
 
-void Display::present(const Image8& frame, const Palette& palette) {
+void Display::present(const Image8& frame, const Palette& palette, const IndexedOverlay* overlay) {
   if (frame.width() < kScreenWidth || frame.width() > kMaxScreenWidth || frame.height() != kScreenHeight) {
     throw std::invalid_argument("Display::present: frame must be 640 to 1120 x 480");
   }
@@ -659,7 +757,28 @@ void Display::present(const Image8& frame, const Palette& palette) {
     impl_->upload_picture(impl_->bottom_texture, impl_->bottom_strip != nullptr ? *impl_->bottom_strip : Image8(), lut);
   }
   impl_->upload_cursor(lut);
+  impl_->upload_overlay(overlay);
   impl_->render();
+}
+
+OverlayViewport Display::overlay_viewport() const {
+  SDL_Rect area{0, 0, impl_->screen_w, kScreenHeight};
+  SDL_GetRenderSafeArea(impl_->renderer, &area);
+  float x = 0;
+  float top = 0;
+  float bottom = 0;
+  SDL_RenderCoordinatesToWindow(impl_->renderer, 0, 0, &x, &top);
+  SDL_RenderCoordinatesToWindow(impl_->renderer, 0, kScreenHeight, &x, &bottom);
+  const float density = SDL_GetWindowPixelDensity(impl_->window);
+  const float scale = SDL_GetWindowDisplayScale(impl_->window);
+  const float logical_per_dp = bottom > top && density > 0 && scale > 0
+                                   ? scale / density * kScreenHeight / (bottom - top)
+                                   : 1;
+  return {{area.x, area.y, area.w, area.h}, logical_per_dp};
+}
+
+void Display::set_overlay_input(std::function<bool(const InputEvent&)> filter) {
+  impl_->overlay_input = std::move(filter);
 }
 
 std::optional<InputEvent> Display::poll() {
@@ -670,6 +789,9 @@ std::optional<InputEvent> Display::poll() {
   }
   SDL_Event e;
   while (SDL_PollEvent(&e)) {
+    if (impl_->filter_overlay_event(e)) {
+      continue;
+    }
     if (e.type == SDL_EVENT_MOUSE_MOTION && e.motion.timestamp >= impl_->warp_ns &&
         e.motion.which != SDL_TOUCH_MOUSEID && e.motion.which != SDL_PEN_MOUSEID) {
       // The pointer itself (no finger nor pen), moved since the last warp.

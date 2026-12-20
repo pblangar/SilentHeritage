@@ -42,6 +42,8 @@ enum class PanelCommand : std::uint8_t {
   // The buttons under ORDERS.
   kCompressionUp,
   kCompressionDown,
+  // Optional footer in the Android Extended order panel.
+  kOneMc,
 };
 // The commands of the panel's icons (the first ones).
 inline constexpr std::size_t kPanelCommandCount = 15;
@@ -207,6 +209,8 @@ class CommandPanel {
   // The panel's rectangle and its icons' squares, in `PanelCommand` order
   // (valid while open).
   PanelRect panel_rect() const;
+  void set_one_mc_shown(bool shown) { one_mc_shown_ = shown; }
+  std::optional<PanelRect> one_mc_rect() const;
   std::array<PanelRect, kPanelCommandCount> icon_rects() const;
   // The icon under a press that is still down, if any.
   std::optional<PanelCommand> pressed() const;
@@ -223,6 +227,7 @@ class CommandPanel {
   float dp() const { return scale_; }
   // The panel's size at the current scale, shrunk to fit the window.
   float panel_scale() const;
+  float panel_height() const;
   // Writes the group's place to `position_file_`; returns false on failure.
   bool save() const;
   std::optional<PanelCommand> icon_at(float x, float y) const;
@@ -246,6 +251,7 @@ class CommandPanel {
   std::optional<PanelCommand> part_;
   std::optional<PanelStatus> status_;
   bool button_shown_ = true;
+  bool one_mc_shown_ = false;
   // The rectangle the panel opens above (`open_above`), else beside the
   // group.
   std::optional<PanelRect> anchor_;

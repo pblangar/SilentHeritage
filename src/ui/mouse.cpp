@@ -143,7 +143,10 @@ void Mouse::stop_touchpad() {
   }
 }
 
-void Mouse::interrupt_touch() {
+void Mouse::interrupt_touch(bool clear_uncaptured) {
+  if (clear_uncaptured) {
+    touches_.clear();
+  }
   if (pad_) {
     // Drop even a down/up pair still waiting in the GUI queue. A release
     // already seen by a dialog must not activate its button on cancellation.

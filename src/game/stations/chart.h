@@ -90,6 +90,7 @@ class ChartStation : public Station, private PanelSuspender {
   void close() override;    // chart_station_close (0x20de5)
   bool capturing() const override { return pad_map_press_ || (nav_panel_ && nav_panel_->capturing()); }
   bool wide_layout() const override { return true; }
+  bool blocks_mobile_navigation() const;
 
   // The view and the state the tests look at.
   const ChartView& view() const { return view_; }

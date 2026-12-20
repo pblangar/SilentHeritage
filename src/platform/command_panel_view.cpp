@@ -179,6 +179,12 @@ void CommandPanelView::draw(const CommandPanel& panel) {
       fill(renderer_, rects[i], down ? kCellPressed : kCell);
       draw_fitted(renderer_, down ? pressed_[i] : icons_[i], rects[i]);
     }
+    if (const auto one_mc = panel.one_mc_rect()) {
+      fill(renderer_, *one_mc, pressed == PanelCommand::kOneMc ? kCellPressed : kCell);
+      outline(renderer_, *one_mc, kEdge, edge);
+      const float scale = std::max(1.0f, std::floor(one_mc->h / 20));
+      draw_text(renderer_, "1MC", one_mc->x + one_mc->w / 2, one_mc->y + one_mc->h / 2, scale, kLabelText);
+    }
   }
   if (!panel.button_shown()) {
     SDL_SetRenderLogicalPresentation(renderer_, logical_w, logical_h, mode);

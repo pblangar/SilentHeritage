@@ -90,6 +90,20 @@ struct ScreenRect {
   bool operator==(const ScreenRect&) const = default;
 };
 
+// An overlay positioned in full logical screen coordinates, including side
+// fill. Index zero is transparent. The caller owns the pixels for present().
+struct IndexedOverlay {
+  const Image8& image;
+  Palette palette;
+  int x = 0;
+  int y = 0;
+};
+
+struct OverlayViewport {
+  ScreenRect safe;
+  float logical_per_dp = 1;
+};
+
 // A rectangle of the window, in window coordinates.
 struct WindowRect {
   int x = 0;
@@ -149,7 +163,12 @@ class Display {
   // `kMaxScreenWidth` pixels, shown centred on the screen; input
   // coordinates are those of the last frame shown (a frame of another
   // width gives a pointer motion to the pointer's place in it).
-  void present(const Image8& frame, const Palette& palette);
+  void present(const Image8& frame, const Palette& palette, const IndexedOverlay* overlay = nullptr);
+  OverlayViewport overlay_viewport() const;
+  // The overlay sees real fingers and their mouse emulation before either
+  // can reach the game or the floating command panel. Coordinates are in
+  // full logical screen space. A true return consumes that event.
+  void set_overlay_input(std::function<bool(const InputEvent&)> filter);
 
   // Saves the next picture shown, as the window shows it (with the side
   // fill, at the window's size), to the BMP file `file`. Failures are

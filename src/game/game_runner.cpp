@@ -263,10 +263,10 @@ std::int32_t GameRunner::play(const MissionRequest& request, std::unique_ptr<Mis
   // entry) show the mission's screen with its palette.
   const PumpRestorer front_end_pump{gui, gui.pump_function()};
   gui.set_pump([this, &gui, &screen] {
+    in_play_ = false;
     gui.mouse().draw(gui.screen());
     present(screen);
     gui.mouse().erase(gui.screen());
-    in_play_ = false;
     host_.poll_input(gui);
   });
   if (restored != nullptr) {

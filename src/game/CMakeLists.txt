@@ -22,6 +22,7 @@ sh_add_module(sh_game
     crew_log.cpp
     crew_log_view.cpp
     mission_screen.cpp
+    mobile_navigation.cpp
     engine_sounds.cpp
     stations/conn.cpp
     stations/chart.cpp

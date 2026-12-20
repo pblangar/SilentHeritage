@@ -433,6 +433,12 @@ std::optional<ui::Event> ChartStation::tap_target(int x, int y) const {
   return std::nullopt;
 }
 
+bool ChartStation::blocks_mobile_navigation() const {
+  return click_mode_ != ChartClickMode::kSelectTarget || panel() == ChartPanel::kPlot ||
+         panel() == ChartPanel::kTools || zoom_box_.is_open() || pointer_.active() ||
+         panels_.dragging() || pinch_.has_value();
+}
+
 void ChartStation::sync_touchpad() {
   ui::Mouse& mouse = env_.gui.mouse();
   if (!env_.ui.features.chart_tools || !touch_screen() || env_.modals.modal_active() ||

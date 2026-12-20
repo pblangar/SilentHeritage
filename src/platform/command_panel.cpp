@@ -59,6 +59,8 @@ PanelKey panel_command_key(PanelCommand command) {
       return {SDLK_PLUS, 0};
     case PanelCommand::kCompressionDown:
       return {SDLK_MINUS, 0};
+    case PanelCommand::kOneMc:
+      return {SDLK_M, 0};
     default:
       break;
   }
@@ -117,9 +119,14 @@ std::optional<PanelCommand> CommandPanel::compression_pressed() const {
   return state_ == State::kButtonPress ? part_ : std::nullopt;
 }
 
+float CommandPanel::panel_height() const {
+  return 2 * kPaddingDp + 3 * kIconDp + 2 * kGapDp + kGroupGapDp +
+         (one_mc_shown_ ? kGapDp + kCompressionHeightDp : 0);
+}
+
 float CommandPanel::panel_scale() const {
   const float w = 2 * kPaddingDp + kColumns * kIconDp + (kColumns - 1) * kGapDp;
-  const float h = 2 * kPaddingDp + 3 * kIconDp + 2 * kGapDp + kGroupGapDp;
+  const float h = panel_height();
   const float m = 2 * kMarginDp * dp();
   return std::min({dp(), (width_ - m) / w, (height_ - m) / h});
 }
@@ -127,7 +134,7 @@ float CommandPanel::panel_scale() const {
 PanelRect CommandPanel::panel_rect() const {
   const float s = panel_scale();
   const float w = (2 * kPaddingDp + kColumns * kIconDp + (kColumns - 1) * kGapDp) * s;
-  const float h = (2 * kPaddingDp + 3 * kIconDp + 2 * kGapDp + kGroupGapDp) * s;
+  const float h = panel_height() * s;
   const float m = kMarginDp * dp();
   if (anchor_) {
     // Above the anchor, centred on it.
@@ -141,6 +148,18 @@ PanelRect CommandPanel::panel_rect() const {
   x = std::clamp(x, 0.0f, std::max(0.0f, width_ - w));
   const float y = std::clamp(b.y + b.h / 2 - h / 2, m, std::max(m, height_ - h - m));
   return {x, y, w, h};
+}
+
+std::optional<PanelRect> CommandPanel::one_mc_rect() const {
+  if (!one_mc_shown_) {
+    return std::nullopt;
+  }
+  const float scale = panel_scale();
+  const PanelRect bounds = panel_rect();
+  const float width = 2 * kIconDp * scale;
+  const float height = kCompressionHeightDp * scale;
+  return PanelRect{bounds.x + (bounds.w - width) / 2, bounds.y + bounds.h - kPaddingDp * scale - height,
+                   width, height};
 }
 
 std::array<PanelRect, kPanelCommandCount> CommandPanel::icon_rects() const {
@@ -183,6 +202,9 @@ float CommandPanel::reload_progress(std::size_t tube) const {
 }
 
 std::optional<PanelCommand> CommandPanel::icon_at(float x, float y) const {
+  if (const auto one_mc = one_mc_rect(); one_mc && one_mc->contains(x, y)) {
+    return PanelCommand::kOneMc;
+  }
   const auto rects = icon_rects();
   for (std::size_t i = 0; i < rects.size(); ++i) {
     const std::size_t first_tube = static_cast<std::size_t>(PanelCommand::kFireTube1);
@@ -301,6 +323,9 @@ PanelInput CommandPanel::release(float x, float y) {
     case State::kIconPress:
       if (icon_at(x, y) == icon_) {
         out.command = icon_;
+        if (icon_ == PanelCommand::kOneMc) {
+          open_ = false;
+        }
       }
       out.redraw = true;
       break;

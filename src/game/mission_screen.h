@@ -42,6 +42,7 @@
 namespace sh {
 
 class CabinStation;
+enum class NavigationAction;
 
 // What a mission screen is built from; all references must outlive it.
 struct MissionScreenSetup {
@@ -98,6 +99,10 @@ class MissionScreen : private MissionSound,
   // mouse is shown again (`mission_shutdown`'s `mouse_show`): the GAME OVER
   // box hid it.
   std::int32_t finish();
+  // The host's Mobile overlay must yield to station captures and modals.
+  bool mobile_navigation_available() const;
+  void mobile_navigate(NavigationAction action);
+
   // Returns whether the mission is in play with nothing holding it: no
   // fade, modal menu or message box, GAME OVER wait or pause (the pause
   // counter at 0), and its main loop still running. The floating command

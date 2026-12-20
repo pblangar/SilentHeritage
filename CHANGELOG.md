@@ -1,8 +1,15 @@
 # Changelog
 
 Mobile 0.9.0 records the validated touch baseline. Navigation Panel V1 is
-planned for the 1.0.0 release candidates. Its changes will be recorded after
-implementation and review.
+scheduled for the 1.0.0 release candidates.
+
+## Mobile [1.0.0]
+
+- Added the Android Extended Navigation Panel with CONN, PERISCOPE, CHART,
+  ORDERS and CREW LOG, plus a naval clock showing simulated mission time.
+- Added a 1MC entry to the existing Android Extended ORDERS panel.
+- Kept the navigation overlay out of Plot Course and Chart Tools while
+  those controls own the input.
 
 ## Mobile [0.9.0]
 

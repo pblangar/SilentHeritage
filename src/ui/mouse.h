@@ -139,7 +139,8 @@ class Mouse {
   // navigation list never includes the finger holding the virtual button.
   void touch(std::int64_t id, int x, int y, bool down = true);
   void lift(std::int64_t id, bool cancelled = false, std::optional<std::array<int, 2>> at = std::nullopt);
-  void interrupt_touch();
+  // Mobile navigation can also share ordinary raw fingers with the chart.
+  void interrupt_touch(bool clear_uncaptured = false);
   const std::vector<Touch>& touches() const { return touches_; }
 
   // A relative touchpad for the extended chart. The click area uses the

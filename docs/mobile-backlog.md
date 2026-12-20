@@ -39,7 +39,7 @@
 | UX-006 | UX | Afinar mando táctil de rumbo, timón, profundidad y telégrafo | P2 | Idea / revisión sobre controles precisos existentes | Por decidir |
 | UX-007 | UX | Lupa de precisión para anotaciones y waypoints del mapa | P2 | Idea | Por decidir |
 | UX-008 | UX | Acceso ergonómico a compresión temporal | P2 | Idea | Por decidir |
-| UX-010 | UX | Navigation Panel V1 con cinco botones, inactivo durante el uso del plóter | P1 | Definido, pendiente de autorización de desarrollo | v1.0.0-rc.1, planificado |
+| UX-010 | UX | Navigation Panel V1 con cinco botones, inactivo durante el uso del plóter | P1 | Implementado en rama de desarrollo, pendiente de revisión y S23 | v1.0.0-rc.1, planificado |
 | UX-011 | UX | Evaluar integración de botones flotantes secundarios en menú lateral y paneles contextuales | P2 | Idea / subordinada a UX-010 | Por decidir |
 | UX-009 | UX | Estación de escucha / hidrófonos con rumbos acústicos y registros de contacto | P1 | Idea técnica; requiere prototipo y revisión UX | Por decidir |
 | AUD-001 | AUD | Música ambiental naval: referencia BSO *La caza del Octubre Rojo* | P2 | Idea / revisar derechos y arquitectura de audio | Por decidir |
@@ -123,7 +123,8 @@
 - **Exclusión:** mientras estén activas las herramientas del plóter, el panel y su activador quedan fuera de la interacción. No interceptan selección, trazo, CLICK, zoom ni desplazamiento.
 - **Diseño:** reutilizar la navegación y los identificadores de estación existentes. Los destinos y su orden se documentarán en la propuesta técnica con la especificación aprobada.
 - **Aceptación:** verificar los cinco botones, cierre, cambio de estación, resolución y rotación, y ausencia de regresiones en el plóter, Classic, ratón y guardados. Validar en Galaxy S23.
-- **Estado:** último hito previo a `v1.0.0`. Previsto para `v1.0.0-rc.1`. Implementación pendiente de autorización.
+- **Estado:** último hito previo a `v1.0.0`. Previsto para `v1.0.0-rc.1`.
+- **Validación:** revisión independiente y pruebas en el dispositivo pendientes. Véase la [guía de Navigation Panel V1](mobile-navigation.md).
 
 #### UX-011 — Consolidación opcional de controles flotantes
 - **Idea:** evaluar qué botones flotantes añadidos por Extended pueden integrarse en el menú desplegable para mejorar limpieza visual. Separar navegación de herramientas táctiles; no ocultar controles imprescindibles durante trazado.
@@ -398,7 +399,7 @@
 |---|---|---|---|---|
 | V0.1a.3 experimental | `main` / `58dd7c8` | UX-001 a UX-005 | [APK Android de main](https://github.com/pblangar/SilentHeritage/actions/runs/50481111224) y [PR #2](https://github.com/pblangar/SilentHeritage/pull/2) | Cambios integrados tras validación en S23. |
 | v0.9.0 | Base táctil de `main` | UX-001 a UX-005 | [Changelog](../CHANGELOG.md#mobile-090) | Base documentada. Tag y publicación pendientes de autorización. |
-| v1.0.0-rc.1 y siguientes | Commit aprobado de `main`, por determinar | Navigation Panel V1 | [Roadmap](../ROADMAP.md) | Candidatas previstas, pendientes de implementación y validación. |
+| v1.0.0-rc.1 y siguientes | Commit aprobado de `main`, por determinar | Navigation Panel V1 | [Roadmap](../ROADMAP.md) | Candidatas previstas, pendientes de integración y validación. |
 | v1.0.0 | Commit de la candidata aceptada, por determinar | Primera estable | [Procedimiento](../RELEASING.md#approval-and-release-procedure) | Pendiente de validación en S23 y autorización de publicación. |
 | v1.1.0 y siguientes | Por determinar | Mejora visual y funcional | [Roadmap](../ROADMAP.md) | Plan provisional. |
 

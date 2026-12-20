@@ -41,6 +41,7 @@
 #include "game/resume_keeper.h"
 #include "game/shpath.h"
 #include "platform/bios_keys.h"
+#include "game/mobile_navigation.h"
 #include "platform/command_panel.h"
 #include "platform/lifecycle_watch.h"
 #include "platform/screenshot.h"
@@ -208,6 +209,18 @@ class GameApp final : public FrontendHost, public EditorRunner {
       display_.set_command_panel(*command_panel_, build_command_icons(CommandIconArt(install, paths)));
       display_.show_command_panel(false);
     }
+#ifdef SDL_PLATFORM_ANDROID
+    if (options.extended_config && !headless_) {
+      mobile_navigation_.emplace();
+      if (command_panel_) {
+        command_panel_->set_one_mc_shown(true);
+      }
+      display_.set_overlay_input([this](const InputEvent& event) {
+        sync_mobile_navigation();
+        return mobile_navigation_->input(event);
+      });
+    }
+#endif
   }
 
   MissionRunner& runner() { return runner_; }
@@ -280,7 +293,15 @@ class GameApp final : public FrontendHost, public EditorRunner {
       window.replace_extension(".window.bmp");
       display_.capture_next(window);
     }
-    display_.present(screen, palette);
+    std::optional<IndexedOverlay> overlay;
+    if (MissionScreen* mission_screen = sync_mobile_navigation()) {
+      if (auto layer = mobile_navigation_->draw(
+              mission_screen->env().assets.msg,
+              mission_screen->mission().sim().clock(), mission_screen->ui_state().rig_for_red)) {
+        overlay.emplace(*layer);
+      }
+    }
+    display_.present(screen, palette, overlay ? &*overlay : nullptr);
     ++frames_;
     if (headless_ && frames_ >= options_.frames) {
       save_bmp(*options_.screenshot, screen, palette);
@@ -374,6 +395,11 @@ class GameApp final : public FrontendHost, public EditorRunner {
     sync_touchpad();
     while (const std::optional<InputEvent> e = display_.poll()) {
       feed(gui, *e);
+    }
+    if (MissionScreen* screen = sync_mobile_navigation()) {
+      if (const auto action = mobile_navigation_->take_action()) {
+        screen->mobile_navigate(*action);
+      }
     }
     sync_touchpad();
     pointer_ = {.gui = &gui, .x = mouse.pointer_x(), .y = mouse.pointer_y()};
@@ -478,6 +504,25 @@ class GameApp final : public FrontendHost, public EditorRunner {
   }
 
  private:
+  MissionScreen* sync_mobile_navigation() {
+    if (!mobile_navigation_) {
+      return nullptr;
+    }
+    MissionScreen* screen = runner_.mission_in_play() && runner_.session() ? &runner_.session()->screen() : nullptr;
+    const Station* station = screen ? screen->loop().open_station() : nullptr;
+    if (station != navigation_station_) {
+      mobile_navigation_->close();
+      navigation_station_ = station;
+    }
+    const bool available = screen && screen->mobile_navigation_available() &&
+                           (!command_panel_ || !command_panel_->is_open());
+    const bool chart_pinch = available && screen->stations().current() == StationId::kChart &&
+                             screen->ui_state().features.chart_tools;
+    mobile_navigation_->configure(display_.overlay_viewport(), available,
+                                  screen && screen->ui_state().features.crew_log, chart_pinch);
+    return available ? screen : nullptr;
+  }
+
   // Reopens the sound output when the system lost it (not in the
   // original).
   void keep_sound_output() {
@@ -530,7 +575,7 @@ class GameApp final : public FrontendHost, public EditorRunner {
         }
         throw QuitRequested();
       case EventType::kFocusLost:
-        gui.mouse().interrupt_touch();
+        gui.mouse().interrupt_touch(mobile_navigation_.has_value());
         [[fallthrough]];
       case EventType::kFocusGained:
 #ifdef SDL_PLATFORM_ANDROID
@@ -605,6 +650,8 @@ class GameApp final : public FrontendHost, public EditorRunner {
   std::optional<ResumeKeeper> keeper_;
   // The floating command button (outlives the display that shows it).
   std::unique_ptr<CommandPanel> command_panel_;
+  std::optional<MobileNavigation> mobile_navigation_;
+  const Station* navigation_station_ = nullptr;
   // DISPLAY.CFG as read and last written, and the window's settings.
   DisplayConfig display_config_;
   DisplaySettings display_settings_;

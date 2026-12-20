@@ -154,6 +154,7 @@ add_executable(sh_tests
   resume_test.cpp
   # The floating command button of touch screens and its icons.
   command_panel_test.cpp
+  mobile_navigation_test.cpp
   # The extended variant's controls: view drags, precise dials, the live
   # command panel.
   controls_gesture_test.cpp
