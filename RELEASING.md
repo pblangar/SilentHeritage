@@ -1,4 +1,227 @@
-# Releasing
+# Releasing Silent Heritage Mobile
+
+This procedure applies to Android Extended in `pblangar/SilentHeritage`.
+Mobile versions form a separate Semantic Versioning series from Silent Heritage
+upstream. The fork reserves `v*` release tags for Mobile. The inherited desktop
+release and Homebrew jobs skip this fork.
+
+## Mobile CI
+
+On each pull request and push to `main` in this fork, two workflows run
+with read-only repository access. Either can also be run manually.
+
+| Check | Runner | Coverage |
+| --- | --- | --- |
+| `test (extended)` in `ci.yml` | Ubuntu 24.04 | Extended engine test suite on synthetic game data with ASan and UBSan. Tests that require original game data are skipped. |
+| `android-extended` in `build-extended-apk.yml` | Ubuntu 24.04 | Release tooling tests, one Android Extended APK for arm64-v8a and x86_64, and verification of the manifest, archive contents, alignment and debug signature. Uploads the verified APK with license notices. |
+
+`build-extended-apk.yml` is the only Android build path in this fork.
+A push to a branch with an open PR triggers the APK through the PR event.
+The push trigger applies only to `main`. With a release tag, explicitly
+dispatch the workflow from `main` to prepare a signed draft using the
+procedure below. Without a tag, a manual dispatch builds a test APK from a
+feature branch before it has a PR. The signing job only runs on approved
+release dispatches.
+
+Keep both check names in any required status checks for `main`. Where branch
+protection is not configured, a repository maintainer can require them in
+**Settings → Rules → Rulesets** once GitHub has recorded successful runs.
+
+In the original repository, the existing Classic and Extended test matrices and
+the multiplatform packaging, release and Homebrew workflows retain their
+routes. In this fork ordinary CI skips the desktop packages and uses the
+Android Extended workflow for its single APK build.
+
+## Versions
+
+The validated touch baseline is `v0.9.0`. Navigation Panel V1 is the final
+feature milestone before `v1.0.0` and enters testing in `v1.0.0-rc.1` and
+later candidates. Promote the accepted candidate after validation on the
+Galaxy S23. New visual and functional changes belong in `v1.1.0` and later.
+
+- Stable versions use `MAJOR.MINOR.PATCH`. Candidates use
+  `MAJOR.MINOR.PATCH-rc.N`, starting at `rc.1`. Annotated Git tags add a
+  leading `v`. The APK's `versionName` matches the tag without the `v`.
+- The signed baseline, RCs and stable releases share one Android code
+  sequence in `build-extended-apk.yml`. Each new workflow execution uses
+  `github.run_number + 1`. The offset puts official builds above experimental
+  code `1`. For example, runs 18, 19, 20 and 21 can produce `0.9.0`,
+  `1.0.0-rc.1`, `1.0.0-rc.2` and `1.0.0` with codes 19, 20, 21 and 22.
+  Gaps from feature builds are harmless. Android accepts successive official
+  APKs as updates when the package ID and signing certificate match and the
+  new code exceeds the code installed on the device.
+- Codes follow dispatch order. Neither SemVer order nor completion time
+  changes an assigned code. Dispatch and distribute signed builds in
+  intended upgrade order. The draft job refuses a code at or below the
+  highest code recorded in existing Mobile releases and drafts. Keep the
+  notes' `mobile-version-code` marker and preserve the release records.
+  If a higher code has already gone to a tester, use a new, approved version
+  and a fresh run for a higher-code successor. Check for any APK distributed
+  outside the release workflow, because the draft job cannot see it.
+- GitHub's **Re-run jobs** retains the original SHA, run number and code.
+  This can recover a failed build before the draft exists and while its code
+  still exceeds the recorded maximum. A new dispatch gives a new run number
+  and code. Use the existing APK when its draft or release already exists.
+  The workflow refuses to replace it, even on a fresh dispatch. If the APK
+  needs a replacement, use the next RC or patch tag with its own notes.
+  Keep the workflow file and history. Before moving it to a new workflow or
+  repository, preserve the code floor above all builds already installed.
+  The workflow caps codes at 2,100,000,000.
+- Feature runs use `0.0.0-dev.<run number>` and code `1` with an ephemeral
+  debug key. They are outside the RC/stable update sequence. Run
+  `gh workflow run build-extended-apk.yml --ref <branch>` to build any branch
+  containing the workflow. Open a PR to get the automatic APK and Ubuntu
+  checks on each revision.
+
+## Android signing and migration
+
+The app keeps the name **Silent Heritage Extended**, the existing launcher
+icon and application ID `com.conningtower.silentheritage.extended`. Android
+also checks the signing certificate when installing an update.
+
+### Configure signing in GitHub Actions
+
+The repository maintainer performs these steps before the first signed baseline
+or candidate. Use a local computer and work outside the repository checkout.
+
+1. If a valid persistent key already signs the intended install base, use
+   that same key with the owner's authorization. Otherwise create a dedicated
+   PKCS12 keystore locally. Choose a strong password when `keytool` prompts.
+   Keep the keystore and its password backed up securely in separate storage.
+
+       umask 077
+       keytool -genkeypair -storetype PKCS12 -keystore silent-heritage-mobile.p12 \
+         -alias silent-heritage-mobile -keyalg RSA -keysize 4096 -validity 18250 \
+         -dname "CN=Silent Heritage Mobile Android Release"
+       keytool -list -v -storetype PKCS12 -keystore silent-heritage-mobile.p12 \
+         -alias silent-heritage-mobile
+
+   Record the public certificate's `SHA256` fingerprint. Keep the private
+   keystore, its Base64 encoding and the passwords out of commits, comments,
+   chat, build artifacts and logs. A Base64-encoded keystore is still secret.
+
+2. Open **pblangar/SilentHeritage → Settings → Environments → New environment**.
+   Name it exactly `mobile-release`. Under **Deployment branches and tags**
+   choose **Selected branches and tags**, and add a rule of type **Branch**
+   with pattern `main`. Release runs are dispatched from `main`. Under
+   **Deployment protection rules**, add **Required reviewers** and select
+   the maintainer or release reviewer. If a second person will approve,
+   enable **Prevent self-review**. Save the settings.
+3. On the same environment page, add the following entries using
+   **Environment secrets** and **Environment variables**.
+
+   | Name | Store | Value |
+   | --- | --- | --- |
+   | `ANDROID_KEYSTORE_BASE64` | Secret | Base64-encoded PKCS12 keystore |
+   | `ANDROID_KEY_ALIAS` | Secret | The alias used above, or the alias of the existing signing key |
+   | `ANDROID_KEYSTORE_PASSWORD` | Secret | PKCS12 keystore password |
+   | `ANDROID_KEY_PASSWORD` | Optional secret | Key password only if it differs from the keystore password |
+   | `ANDROID_CERT_SHA256` | Variable | SHA-256 certificate fingerprint as 64 hex digits, with or without colons |
+
+   To set the keystore secret without displaying the Base64 text, run this
+   from the local directory containing the keystore, with GitHub CLI signed
+   in as a repository maintainer. A PKCS12 keystore normally uses the same
+   password for the key and store.
+
+       openssl base64 -A -in silent-heritage-mobile.p12 |
+         gh secret set ANDROID_KEYSTORE_BASE64 --env mobile-release --repo pblangar/SilentHeritage
+
+4. After authorization to prepare a signed draft, approve the
+   `mobile-release` deployment on that Actions run. The signing job uses
+   `android/sign_apk.sh`, checks the configured certificate fingerprint
+   and creates a draft. On your computer, use
+   `apksigner verify --print-certs path/to/Mobile.apk` to compare the
+   signed APK's fingerprint with the one recorded in step 1 and with the
+   previous official APK. Keep using that key for the baseline, RCs and stable
+   releases. The feature-branch build job has no signing credentials.
+
+### Preserve saves before migrating an experimental APK
+
+Actions generated an ephemeral debug certificate on each old build. The same
+certificate is required to upgrade that installation in place. If it differs
+from the official key, Android requires an uninstall and clean install, which
+deletes the app's private data, including any locally imported game data.
+
+1. While the experimental app is still installed, use **SAVE MISSION** or
+   **SAVE CAREER** as appropriate and confirm you can load the manual save.
+   Keep the original Silent Hunter install files separately for reimport.
+2. Copy the full `SAVE` directory to a location outside the app if you
+   already have a supported way to access it. Check the files on another
+   device, a test profile or a compatible desktop Extended build before
+   deleting anything. Include a mission or career save with a known state.
+   The shipped Android build has no save export screen. Signing the APK
+   with a debug key does not make the app debuggable, so `adb run-as` is
+   unavailable on the shipped experimental APKs. Android's Auto Backup
+   and device transfer rules include `SAVE` except `RESUME.SAV` and
+   `LIFECYCLE.LOG`, but do not guarantee restore across certificates.
+   If your only copy is in Android's private storage and you cannot verify
+   a restore, keep the old app installed and use another device or profile for
+   release testing.
+3. If you have recovered manual save files, place a copy in the `SAVE`
+   directory of a **separate copy** of your original game installation
+   before importing that copy in Extended. The game reads the install's
+   `SAVE` directory as a fallback and writes new saves to private storage.
+   In the new installation, load the recovered mission or career and save it
+   again. Reopen it and verify the mission or patrol state. Keep the backup
+   until this test passes. This path does not restore an automatic resume
+   snapshot or settings already overwritten by the app. It requires the
+   save files themselves and has yet to be verified on a Galaxy S23 across
+   signing certificates.
+
+## Approval and release procedure
+
+1. **Develop and test.** Work on a feature branch, update `CHANGELOG.md` under
+   `## Mobile [MAJOR.MINOR.PATCH]`, and open a PR against `main`. Run CI and
+   install the feature APK on a test device. For the v0.9.0 baseline check the chart tools,
+   waypoint placement, CLICK near the pinch area, clean exit, the telegraph
+   in both lighting modes, and save/load and resume on the Galaxy S23. For
+   the v1.0.0 candidates, also exercise Navigation Panel V1 and its
+   interaction with those controls.
+2. **Approve and merge.** Record the tested SHA, device and results in the PR.
+   Merge only after approval. Verify the merged tree includes the reviewed
+   changes and run CI on `main`. This authorizes integration. Release
+   approval happens separately.
+3. **Tag the baseline or a candidate.** Once authorized, the current touch
+   baseline uses `v0.9.0` and the same signed draft workflow for internal
+   validation. For an RC, create an annotated
+   `vMAJOR.MINOR.PATCH-rc.N` tag on the current reviewed `main` commit and
+   push it. Dispatch the workflow from `main` with that exact tag. The
+   workflow checks that the tag resolves to the same commit as the run.
+
+       git tag -a v1.0.0-rc.1 REVIEWED_MAIN_SHA -m "Silent Heritage Mobile v1.0.0-rc.1"
+       git push origin refs/tags/v1.0.0-rc.1
+       gh workflow run build-extended-apk.yml --ref main -f release_tag=v1.0.0-rc.1
+
+4. **Validate the signed candidate.** Use the APK attached to the GitHub
+   Release draft. Share it privately with approved testers as needed. Verify
+   the checksum, clean install, and update over the previous official version
+   if one exists. Confirm candidate version, saves, and the same touch checks
+   used in the PR. If code changes, repeat review and use a new RC tag.
+5. **Prepare the first stable draft, v1.0.0.** After release approval, verify that the
+   accepted RC commit is still the tip of `main`. Create and push
+   the annotated stable tag on that commit and dispatch the workflow with the
+   stable tag. If `main` has advanced, test a new RC before promoting it.
+   Verify that the stable APK upgrades the signed RC on the S23 and opens its
+   saves. The workflow creates a draft with the APK, notes, commit link,
+   licenses and checksums. It leaves existing releases and drafts intact.
+6. **Review distribution and publish by hand.** Confirm the APK uses
+   `--edition=heritage --variant=extended --icon=sh-plate` and that the
+   package checks passed. This packages the MIT-licensed engine, SDL
+   (zlib license) and the project icon. It requires the user to supply
+   Silent Hunter data. Review the licenses and contents of the APK, the
+   source archives GitHub exposes with the tag, and any attachments for
+   original game files, artwork, audio or other proprietary material.
+   `.gitattributes` excludes the upstream screenshots showing original artwork
+   from source archives. The workflow checks both GitHub formats.
+   Publish the draft only after that review and explicit publication
+   approval. A public RC requires the same review and approval.
+
+## Upstream release reference
+
+The following procedure is retained for upstream. Its release and Homebrew
+automation do not run in this Mobile fork.
+
+### Upstream original procedure
 
 How the packages of Silent Heritage are built, signed and published, the
 one-time setup it relies on, and the steps of each release.

@@ -1,46 +1,218 @@
 name: Build Extended APK (experimental)
 
 on:
-  workflow_dispatch:
+  pull_request:
   push:
-    paths:
-      - '.github/workflows/build-extended-apk.yml'
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing vX.Y.Z or vX.Y.Z-rc.N tag on this main commit. Leave empty for a test APK.
+        type: string
 
 permissions:
   contents: read
 
+concurrency:
+  group: mobile-extended-${{ github.event_name }}-${{ inputs.release_tag != '' && 'release' || github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
   android-extended:
+    if: github.repository == 'pblangar/SilentHeritage' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      code: ${{ steps.version.outputs.code }}
+      channel: ${{ steps.version.outputs.channel }}
+    env:
+      TAG: ${{ inputs.release_tag }}
+      RUN_NUMBER: ${{ github.run_number }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Validate release tooling and resolve version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B -m unittest discover -s android -p test_mobile_release.py
+          python3 android/mobile_release.py metadata "$TAG" "$RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          if [[ -n "$TAG" ]]; then
+            [[ "$GITHUB_REPOSITORY" == pblangar/SilentHeritage && "$GITHUB_REF" == refs/heads/main ]]
+            tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
+            [[ "$tag_sha" == "$GITHUB_SHA" ]] || {
+              echo "::error::Release tag must point to the checked-out main commit"
+              exit 1
+            }
+            python3 android/mobile_release.py notes "$TAG" CHANGELOG.md > notes.md
+            # GitHub attaches both generated source archives to the draft.
+            gh api "repos/$GITHUB_REPOSITORY/zipball/$TAG" > "$RUNNER_TEMP/source.zip"
+            gh api "repos/$GITHUB_REPOSITORY/tarball/$TAG" > "$RUNNER_TEMP/source.tgz"
+            unzip -Z1 "$RUNNER_TEMP/source.zip" > "$RUNNER_TEMP/source-entries"
+            tar -tzf "$RUNNER_TEMP/source.tgz" >> "$RUNNER_TEMP/source-entries"
+            if grep -E '^[^/]+/docs/screenshots(/|$)' "$RUNNER_TEMP/source-entries"; then
+              echo "::error::Release source archives contain screenshots of original game artwork"
+              exit 1
+            fi
+          fi
 
       - name: Install Android build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            ninja-build zip librsvg2-2 libcairo2 \
-            fonts-liberation-sans-narrow fontconfig
-          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install \
+            ninja-build zip librsvg2-2 libcairo2 fonts-liberation-sans-narrow fontconfig
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install \
             "platforms;android-36" "build-tools;36.1.0" \
-            "ndk;29.0.14206865" > /dev/null
+            "ndk;29.0.14206865" < <(yes) > /dev/null
 
-      - name: Build Extended
+      - name: Build and verify Extended APK
         env:
-          SH_VERSION_NAME: 0.3.0-custom
-          SH_VERSION_CODE: '1'
+          SH_VERSION_NAME: ${{ steps.version.outputs.version }}
+          SH_VERSION_CODE: ${{ steps.version.outputs.code }}
+          CHANNEL: ${{ steps.version.outputs.channel }}
         run: |
-          export JAVA_HOME="${JAVA_HOME_17_X64}"
-          export ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/29.0.14206865"
-          android/build_apk.sh --variant=extended
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
+          unset SH_DATA SH_CMAKE_ARGS SH_ABIS SH_KEYSTORE
+          flags=(--edition=heritage --variant=extended --icon=sh-plate)
+          kind=debug
+          if [[ "$CHANNEL" != dev ]]; then
+            flags+=(--unsigned)
+            kind=unsigned
+          fi
+          if ! android/build_apk.sh "${flags[@]}" > build-apk.log 2>&1; then
+            tail -80 build-apk.log
+            error=$(tail -25 build-apk.log | tr '\n' ' ' | cut -c -1000)
+            echo "::error::Android builder failed. $error"
+            exit 1
+          fi
+          tail -10 build-apk.log
+          apk="build/android/SilentHeritageExtended-$kind.apk"
+          tools="$ANDROID_HOME/build-tools/36.1.0"
+          if ! "$tools/aapt2" dump badging "$apk" > badging.txt; then
+            echo "::error::Unable to dump APK manifest metadata with aapt2"
+            exit 1
+          fi
+          python3 android/mobile_release.py verify "$apk" badging.txt "$SH_VERSION_NAME" "$SH_VERSION_CODE"
+          "$tools/zipalign" -c -P 16 4 "$apk" || {
+            echo "::error::Android APK alignment verification failed"
+            exit 1
+          }
+          printf 'APK: %s (%s)\n\nCommit: %s\n' "$SH_VERSION_NAME" "$SH_VERSION_CODE" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          mkdir dist
+          cp "$apk" dist/
+          {
+            cat LICENSE
+            printf '\n--- SDL3 ---\n\n'
+            cat build/android/native-arm64-v8a/_deps/sdl3-src/LICENSE.txt || {
+              echo "::error::SDL license missing from native build"
+              exit 1
+            } >&2
+          } > dist/LICENSES.txt
+          if [[ "$CHANNEL" == dev ]]; then
+            "$tools/apksigner" verify --verbose --print-certs "$apk" || {
+              echo "::error::Android debug signature verification failed"
+              exit 1
+            }
+          else
+            cp notes.md dist/
+          fi
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: SilentHeritageExtended-debug
-          path: build/android/SilentHeritageExtended-debug.apk
+          name: SilentHeritageExtended-${{ steps.version.outputs.version }}
+          path: dist/
           if-no-files-found: error
+
+  draft-release:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'pblangar/SilentHeritage' && github.ref == 'refs/heads/main' && inputs.release_tag != ''
+    needs: android-extended
+    environment: mobile-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.release_tag }}
+      VERSION: ${{ needs.android-extended.outputs.version }}
+      VERSION_CODE: ${{ needs.android-extended.outputs.code }}
+      CHANNEL: ${{ needs.android-extended.outputs.channel }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: android/sign_apk.sh
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: SilentHeritageExtended-${{ needs.android-extended.outputs.version }}
+          path: unsigned
+      - name: Install apksigner
+        run: |
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;36.1.0" < <(yes) > /dev/null
+
+      - name: Sign and verify release certificate
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SH_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SH_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SH_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export SH_RELEASE_KEYSTORE="$RUNNER_TEMP/mobile-release.p12"
+          umask 077
+          trap 'rm -f -- "$SH_RELEASE_KEYSTORE"' EXIT
+          expected="${CERT_SHA256//:/}"
+          [[ "$expected" =~ ^[0-9a-fA-F]{64}$ && -n "$KEYSTORE_BASE64" ]] || {
+            echo "::error::Configure the mobile-release keystore and certificate SHA-256"
+            exit 1
+          }
+          base64 --decode <<< "$KEYSTORE_BASE64" > "$SH_RELEASE_KEYSTORE"
+          mkdir signed
+          apk="signed/SilentHeritageExtended-$VERSION-android.apk"
+          android/sign_apk.sh unsigned/SilentHeritageExtended-unsigned.apk "$apk" | tee certificate.txt
+          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' certificate.txt)
+          [[ "${actual,,}" == "${expected,,}" ]] || {
+            echo "::error::Signing certificate differs from the configured fingerprint"
+            exit 1
+          }
+
+      - name: Create GitHub Release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" == "$GITHUB_SHA" ]]
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" > existing-releases.json
+          if jq -e --arg tag "$TAG" '.[] | select(.tag_name == $tag)' existing-releases.json > /dev/null; then
+            echo "::error::This tag already has a GitHub Release. Existing drafts and releases are immutable here."
+            exit 1
+          fi
+          highest=$(jq -r '.[].body // ""' existing-releases.json | awk '/^<!-- mobile-version-code: [0-9]+ -->$/ {
+              if ($3 > max) max = $3
+            } END { print max + 0 }')
+          if (( VERSION_CODE <= highest )); then
+            echo "::error::Android versionCode must exceed all previous Mobile drafts and releases"
+            exit 1
+          fi
+          cp unsigned/LICENSES.txt signed/
+          (cd signed && sha256sum -- *.apk LICENSES.txt > SHA256SUMS)
+          cp unsigned/notes.md notes.md
+          {
+            printf '\n\nAndroid versionCode: %s\n\n' "$VERSION_CODE"
+            printf 'Source commit: [%s](%s/%s/commit/%s)\n\n' \
+              "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+            printf '<!-- mobile-version-code: %s -->\n' "$VERSION_CODE"
+          } >> notes.md
+          flags=(--draft --verify-tag --title "Silent Heritage Mobile $TAG" --notes-file notes.md)
+          if [[ "$CHANNEL" == rc ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${flags[@]}" signed/*
