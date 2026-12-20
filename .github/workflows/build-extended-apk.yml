@@ -1,22 +1,18 @@
 name: Build Extended APK (experimental)
 
 on:
+  workflow_call:
   workflow_dispatch:
     inputs:
       release_tag:
         description: Existing vX.Y.Z or vX.Y.Z-rc.N tag on this main commit. Leave empty for a test APK.
         type: string
-  push:
-    branches: ['**']
-    paths:
-      - '.github/workflows/build-extended-apk.yml'
-      - 'android/**'
 
 permissions:
   contents: read
 
 concurrency:
-  group: mobile-extended-${{ inputs.release_tag != '' && 'release' || github.ref }}
+  group: mobile-extended-${{ github.workflow }}-${{ inputs.release_tag != '' && 'release' || github.ref }}
   cancel-in-progress: false
 
 defaults:
@@ -133,7 +129,7 @@ jobs:
           if-no-files-found: error
 
   draft-release:
-    if: github.repository == 'pblangar/SilentHeritage' && github.ref == 'refs/heads/main' && inputs.release_tag != ''
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'pblangar/SilentHeritage' && github.ref == 'refs/heads/main' && inputs.release_tag != ''
     needs: android-extended
     environment: mobile-release
     runs-on: ubuntu-24.04

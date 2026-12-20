@@ -3,7 +3,32 @@
 This procedure applies to Android Extended in `pblangar/SilentHeritage`.
 Mobile versions form a separate Semantic Versioning series from Silent Heritage
 upstream. The fork reserves `v*` release tags for Mobile. The inherited desktop
-release and Homebrew jobs skip this fork. General CI still builds both variants.
+release and Homebrew jobs skip this fork.
+
+## Mobile CI
+
+On each pull request and push to `main` in this fork, `ci.yml` runs two
+checks with read-only repository access. It can also be run manually.
+
+| Check | Runner | Coverage |
+| --- | --- | --- |
+| `test (extended)` | Ubuntu 24.04 | Extended engine test suite on synthetic game data with ASan and UBSan. Tests that require original game data are skipped. |
+| `android-apk / android-extended` | Ubuntu 24.04 | Release tooling tests, one Android Extended APK for arm64-v8a and x86_64, and verification of the manifest, archive contents, alignment and debug signature. Uploads the verified APK with license notices. |
+
+The Android check calls `build-extended-apk.yml` as a reusable workflow. The
+workflow has no independent push trigger. With a release tag, explicitly
+dispatch it from `main` to prepare a signed draft using the procedure below.
+Without a tag, a manual dispatch can build a test APK from a feature branch
+before it has a PR. The signing job only runs on approved release dispatches.
+
+Keep both check names in any required status checks for `main`. Where branch
+protection is not configured, a repository maintainer can require them in
+**Settings → Rules → Rulesets** once GitHub has recorded successful runs.
+
+In the original repository, the existing Classic and Extended test matrices and
+the multiplatform packaging, release and Homebrew workflows retain their
+routes. In this fork ordinary CI skips the desktop packages and uses the
+Android Extended workflow for its single APK build.
 
 ## Versions
 
@@ -43,7 +68,8 @@ Galaxy S23. New visual and functional changes belong in `v1.1.0` and later.
 - Feature runs use `0.0.0-dev.<run number>` and code `1` with an ephemeral
   debug key. They are outside the RC/stable update sequence. Run
   `gh workflow run build-extended-apk.yml --ref <branch>` to build any branch
-  containing the workflow. Packaging changes also trigger this build on push.
+  containing the workflow. Open a PR to get the automatic APK and Ubuntu
+  checks on each revision.
 
 ## Android signing and migration
 
