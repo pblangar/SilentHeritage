@@ -64,6 +64,10 @@ def verify_apk(apk, badging, version, code):
             # XML configuration and PNGs from the project launcher icon.
             if re.fullmatch(r"res/(?:[A-Za-z0-9_-]+/)?[A-Za-z0-9_-]+\.(?:png|xml)", entry):
                 continue
+            if apk.name.endswith("-debug.apk") and re.fullmatch(
+                r"META-INF/(?:MANIFEST\.MF|ANDROIDD\.(?:RSA|SF))", entry
+            ):
+                continue
             raise ValueError(f"Unexpected APK entry: {entry}")
         if archive.testzip() is not None:
             raise ValueError("Corrupt APK archive")
@@ -94,7 +98,7 @@ def main():
             verify_apk(args.apk, args.badging.read_text(encoding="utf-8"), args.version, args.code)
             print(f"Verified {APP_ID} {args.version} ({args.code}), both ABIs and APK contents")
     except (ValueError, OSError, zipfile.BadZipFile) as error:
-        sys.exit(str(error))
+        sys.exit(f"::error::{error}")
 
 
 if __name__ == "__main__":

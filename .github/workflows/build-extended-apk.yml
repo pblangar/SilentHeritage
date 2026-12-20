@@ -88,22 +88,40 @@ jobs:
             flags+=(--unsigned)
             kind=unsigned
           fi
-          android/build_apk.sh "${flags[@]}"
+          if ! android/build_apk.sh "${flags[@]}" > build-apk.log 2>&1; then
+            tail -80 build-apk.log
+            error=$(tail -25 build-apk.log | tr '\n' ' ' | cut -c -1000)
+            echo "::error::Android builder failed. $error"
+            exit 1
+          fi
+          tail -10 build-apk.log
           apk="build/android/SilentHeritageExtended-$kind.apk"
           tools="$ANDROID_HOME/build-tools/36.1.0"
-          "$tools/aapt2" dump badging "$apk" > badging.txt
+          if ! "$tools/aapt2" dump badging "$apk" > badging.txt; then
+            echo "::error::Unable to dump APK manifest metadata with aapt2"
+            exit 1
+          fi
           python3 android/mobile_release.py verify "$apk" badging.txt "$SH_VERSION_NAME" "$SH_VERSION_CODE"
-          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/zipalign" -c -P 16 4 "$apk" || {
+            echo "::error::Android APK alignment verification failed"
+            exit 1
+          }
           printf 'APK: %s (%s)\n\nCommit: %s\n' "$SH_VERSION_NAME" "$SH_VERSION_CODE" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           mkdir dist
           cp "$apk" dist/
           {
             cat LICENSE
             printf '\n--- SDL3 ---\n\n'
-            cat build/android/native-arm64-v8a/_deps/sdl3-src/LICENSE.txt
+            cat build/android/native-arm64-v8a/_deps/sdl3-src/LICENSE.txt || {
+              echo "::error::SDL license missing from native build"
+              exit 1
+            } >&2
           } > dist/LICENSES.txt
           if [[ "$CHANNEL" == dev ]]; then
-            "$tools/apksigner" verify --verbose --print-certs "$apk"
+            "$tools/apksigner" verify --verbose --print-certs "$apk" || {
+              echo "::error::Android debug signature verification failed"
+              exit 1
+            }
           else
             cp notes.md dist/
           fi
