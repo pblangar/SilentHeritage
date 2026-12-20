@@ -1,6 +1,6 @@
 # Silent Heritage Mobile — Backlog de mejoras
 
-> **Documento vivo** · Última revisión: **18 de diciembre de 2026** · Repositorio de trabajo: [pblangar/SilentHeritage](https://github.com/pblangar/SilentHeritage) · Rama estable: `main`.
+> **Documento vivo** · Última revisión: **20 de diciembre de 2026** · Repositorio de trabajo: [pblangar/SilentHeritage](https://github.com/pblangar/SilentHeritage) · Rama estable: `main`.
 >
 > **Propósito:** registrar ideas, problemas, decisiones y criterios de aceptación. **No** es un plan cerrado de releases. Cada mejora se asignará a una versión cuando se conozca su alcance, dependencia y resultado de pruebas.
 
@@ -21,27 +21,25 @@
 6. No cambiar física, detección, balística, IA o reglas de campaña como efecto colateral de un cambio puramente visual.
 7. Los activos originales de Silent Hunter están sujetos a derechos independientes del código MIT: no redistribuirlos sin autorización.
 
-### Estado técnico constatado al crear este archivo
+### Estado técnico al revisar el backlog
 
-- `main`: `799cbe07d5d8baf199251006ce26e64b6bab096e`.
-- `feature/mobile-touch-plotter`: `7abbd27eeccd30157184861141c8c9d44224e6e1`.
-- GitHub Actions **completado con éxito** para esa rama: [run 50085937518](https://github.com/pblangar/SilentHeritage/actions/runs/50085937518).
-- No se detectaron nuevos commits ni evidencia de que el paquete de ajustes **V0.1a.3** se haya integrado. Las etiquetas V0.1a.* utilizadas en las conversaciones son identificadores de trabajo, **no se presuponen tags oficiales**.
-- Según la prueba comunicada por el usuario, el **cursor relativo y CLICK invisible** de la iteración anterior funcionaron satisfactoriamente en S23; conviene conservar pruebas de regresión.
+- Base revisada de `main`: `53562bb`, que incorpora la gestión de releases y la gobernanza de las PR [#3](https://github.com/pblangar/SilentHeritage/pull/3) y [#4](https://github.com/pblangar/SilentHeritage/pull/4).
+- UX-001 a UX-005 se validaron en Galaxy S23 y se integraron mediante la [PR #2](https://github.com/pblangar/SilentHeritage/pull/2). El commit de integración es `58dd7c8`. La [APK experimental de main](https://github.com/pblangar/SilentHeritage/actions/runs/50481111224) se compiló desde ese commit.
+- El [roadmap](../ROADMAP.md) identifica `v0.9.0` como base táctil. Navigation Panel V1 está previsto para `v1.0.0-rc.1` y candidatas posteriores, antes de la primera estable `v1.0.0`. Esta planificación no representa tags o publicaciones existentes. El procedimiento está en [RELEASING.md](../RELEASING.md).
 
 ## 2. Vista general del backlog
 
 | ID | Área | Mejora / resultado esperado | Prio. | Estado | Release |
 |---|---|---|---|---|---|
-| UX-001 | UX | Cursor relativo y botón CLICK virtual para trazado de mapa | P1 | **Validado por usuario** en rama experimental; pendiente integración estable | Por decidir |
-| UX-002 | UX | Toque directo sobre botones de CHART TOOLS | P1 | Definido, pendiente de desarrollo/verificación | Por decidir |
-| UX-003 | UX | Ampliación de zona CLICK inferior izquierda | P1 | Definido, pendiente de desarrollo/verificación | Por decidir |
-| UX-004 | UX | Botones de salida/regreso al puente con toque absoluto | P1 | Definido, pendiente de desarrollo/verificación | Por decidir |
-| UX-005 | UX | Corrección: arrastre horizontal por órdenes discretas en TELÉGRAFO, indicador amarillo; velocímetro solo lectura | P1 | Incidencia reportada en última APK; pendiente corrección | Iteración táctil (corrección) |
+| UX-001 | UX | Cursor relativo y botón CLICK virtual para trazado de mapa | P1 | Integrado y validado en S23 | Base v0.9.0 |
+| UX-002 | UX | Toque directo sobre botones de CHART TOOLS | P1 | Integrado y validado en S23 | Base v0.9.0 |
+| UX-003 | UX | Ampliación de zona CLICK inferior izquierda | P1 | Integrado y validado en S23 | Base v0.9.0 |
+| UX-004 | UX | Botones de salida/regreso al puente con toque directo | P1 | Integrado y validado en S23 | Base v0.9.0 |
+| UX-005 | UX | Arrastre horizontal por órdenes discretas en el telégrafo y flecha amarilla en iluminación normal y roja | P1 | Integrado y validado en S23 | Base v0.9.0 |
 | UX-006 | UX | Afinar mando táctil de rumbo, timón, profundidad y telégrafo | P2 | Idea / revisión sobre controles precisos existentes | Por decidir |
 | UX-007 | UX | Lupa de precisión para anotaciones y waypoints del mapa | P2 | Idea | Por decidir |
 | UX-008 | UX | Acceso ergonómico a compresión temporal | P2 | Idea | Por decidir |
-| UX-010 | UX | Muesca lateral desplegable de navegación entre estaciones, sin interferir con plóter activo | P1 | Definido conceptualmente; prototipo pendiente | Por decidir |
+| UX-010 | UX | Navigation Panel V1 con cinco botones, inactivo durante el uso del plóter | P1 | Definido, pendiente de autorización de desarrollo | v1.0.0-rc.1, planificado |
 | UX-011 | UX | Evaluar integración de botones flotantes secundarios en menú lateral y paneles contextuales | P2 | Idea / subordinada a UX-010 | Por decidir |
 | UX-009 | UX | Estación de escucha / hidrófonos con rumbos acústicos y registros de contacto | P1 | Idea técnica; requiere prototipo y revisión UX | Por decidir |
 | AUD-001 | AUD | Música ambiental naval: referencia BSO *La caza del Octubre Rojo* | P2 | Idea / revisar derechos y arquitectura de audio | Por decidir |
@@ -85,32 +83,25 @@
 ### Controles táctiles y mapa
 
 #### UX-001 — Cursor relativo de precisión en el mapa
-- **Objetivo:** usar el dedo como touchpad relativo, apuntar con cursor persistente y operar con botón `CLICK` invisible en la esquina inferior izquierda, incluidas pulsaciones sostenidas para dibujar.
-- **Alcance actual:** CHART TOOLS / PLOT COURSE; conserva gesto de zoom/pan de dos dedos fuera de CLICK y distingue cursor en mapa y paneles.
-- **Criterio de aceptación:** trazar con lápiz, situar waypoints, cambiar herramientas y navegar sin clics fantasma, en S23; no afectar Classic ni ratón físico.
-- **Estado:** implementado en rama de trabajo y valorado positivamente por el usuario; pendiente de integración estable y regresión formal.
+- **Integrado:** cursor relativo persistente con CLICK virtual, incluida pulsación sostenida para dibujar. El zoom y el desplazamiento con dos dedos se conservan cuando ambos empiezan fuera de CLICK.
+- **Regresión:** comprobar trazos, waypoints, cambios de herramienta y que Classic y el ratón mantienen su manejo.
 
 #### UX-002 — Toque sobre herramienta del panel
-- **Problema:** cambiar la herramienta requiere pulsar CLICK izquierdo incluso si el cursor está sobre CHART TOOLS.
-- **Solución:** toque breve del dedo derecho sobre botón del panel = clic; arrastre = movimiento relativo; fuera del panel el toque no crea marcas accidentales.
-- **Pruebas:** umbral tap/drag, cambio de herramienta, mapa sin pulsaciones no deseadas, trazado con CLICK.
+- **Integrado:** un toque breve sobre CHART TOOLS selecciona la herramienta. El arrastre mueve el cursor. Un toque en el mapa no crea una marca.
+- **Regresión:** comprobar el umbral entre toque y arrastre y el trazado mediante CLICK.
 
 #### UX-003 — Zona CLICK más cómoda
-- **Solución:** ampliar zona inferior izquierda (orientación inicial: ~50 % de dimensión adicional, ajustable por pruebas).
-- **Pruebas:** no solapa otras acciones, mantiene zoom y pan multitáctil, confortable con pulgar izquierdo.
+- **Integrado:** la zona virtual inferior izquierda aumenta un 50 % en superficie respecto al prototipo anterior.
+- **Regresión:** comprobar los gestos iniciados cerca del borde de CLICK y el uso de dos dedos fuera de la zona.
 
 #### UX-004 — Salida inmediata de herramientas
-- **Solución:** botones inferiores derechos para volver al puente detectan toque absoluto, prioritario sobre cursor relativo.
-- **Pruebas:** salir con cursor en cualquier posición; limpiar estado de touchpad y pulsaciones pendientes; evitar clic fantasma al abandonar.
+- **Integrado:** EXIT en PLOT COURSE y CONN en la barra de mandos admiten toque directo.
+- **Regresión:** salir con el cursor en cualquier posición y verificar que se cancelan las pulsaciones pendientes.
 
-#### UX-005 — Corrección: deslizador discreto en el TELÉGRAFO (no en el velocímetro)
-- **Corrección expresa del usuario (2026-12-18, tras probar APK):** la implementación actual puso un control de órdenes en el **velocímetro**; esto NO es lo solicitado. El control táctil debe estar sobre el **telégrafo original**, conservando su apariencia y disposición.
-- **Interacción requerida:** tocar y mantener el telégrafo → mostrar una **flecha/marcador amarillo en la posición original de ese mismo instrumento**, análogo a la indicación de COURSE y DEPTH; deslizar horizontalmente a la derecha aumenta la orden de máquinas **un escalón discreto** por umbral de desplazamiento y a la izquierda la reduce; mantener visualmente el valor/orden preseleccionado y confirmar mediante la misma mecánica de `DialScrubber` que COURSE/DEPTH (verificar exactamente cuándo hace commit). No hay selección continua ni regulación arbitraria de nudos.
-- **Orden y límites:** navegar únicamente las órdenes reales válidas para el modo diésel/eléctrico (incluyendo stop/reverse/silent running cuando proceda), sin saltar pasos involuntarios, y detenerse en límites. Preservar el toque original del telégrafo si el comportamiento táctil no entra en conflicto; sin regresiones en ratón/Classic.
-- **Velocímetro:** devolverlo a su estado previo de solo lectura y **retirar** el dial/arco/selector de órdenes añadido allí; su aguja sigue representando exclusivamente la velocidad real.
-- **Código observado en `feature/mobile-touch-plotter` SHA `f74a420d`:** `src/game/stations/nav_panel.cpp::place_scrub_targets()` asigna `scrub_index_[3]` a `layout_.speed.rect` (debe apuntar al área del telégrafo si no interfiere); `draw_speed()` dibuja el arco amarillo con `pending(scrub_index_[3])` (retirarlo); `draw_telegraph()` no representa `pending`; el callback `engine_order` y la selección discreta por 12 px ya existen y deberían reutilizarse. El cambio debe invalidar el control del telégrafo (`controls_[1]`), no el velocímetro (`controls_[3]`).
-- **Pruebas de aceptación en S23:** tocar telégrafo activa indicador amarillo **en el telégrafo**; arrastrar derecha/izquierda cambia exactamente un escalón por umbral; orden visible corresponde al estado real tras soltar; sin selector emergente en velocímetro; se conserva comportamiento de COURSE, DEPTH, chart, gestos y control original.
-- **Estado/prioridad:** P1 · Incidencia confirmada por usuario en última APK; corrección pendiente de probar y aceptar · Próxima corrección de la iteración táctil.
+#### UX-005 — Órdenes discretas en el telégrafo
+- **Integrado:** mantener el telégrafo activa la preselección. El arrastre horizontal avanza o retrocede una orden discreta por umbral y al soltar se confirma. La flecha amarilla se dibuja sobre el instrumento también en el panel rojo. El velocímetro indica la velocidad real.
+- **Regresión:** comprobar límites, órdenes válidas, cancelación, iluminación normal y roja, COURSE, DEPTH y Classic.
+- **Evidencia:** corrección en `610be8d`, integrada en la PR #2 tras la validación del propietario. Véase la [guía del plóter y del telégrafo](mobile-plotter.md).
 
 #### UX-006/007/008 — Ergonomía adicional
 - Evaluar precisión y consistencia de ajustes de rumbo/timón/profundidad; evitar duplicar funcionalidad que ya aporta `DialScrubber`.
@@ -127,13 +118,12 @@
 - **Aceptación:** lectura de rumbos correcta frente a heading del jugador; actualización y caducidad de contactos sin filtrar información no detectada; funcionamiento de sensores, IA, audio, chart y guardados intacto; experiencia táctil S23 validada.
 - **Prioridad/estado/release:** P1 · Idea técnica, no implementada · Sin asignar.
 
-#### UX-010 — Navegación global mediante muesca lateral (referencia Silent Hunter II/III)
-- **Objetivo:** acceso rápido a estaciones desde una pequeña pestaña/muesca en el borde izquierdo, presente en las estaciones compatibles, que abre un menú vertical con iconos y nombres; seleccionar destino cambia de estación y cierra el panel; pulsar fuera lo cierra.
-- **Exclusión esencial:** en el modo activo de herramientas del plóter, la muesca debe desaparecer o quedar completamente deshabilitada y no interceptar ningún gesto, trazo, CLICK, zoom ni selección. No alterar la interfaz ni la lógica del plóter durante su uso.
-- **Implementación:** reutilizar navegación y StationId existentes; capa de UI común y reversible, sin tocar imágenes centrales ni hotspots originales cuando esté cerrada. Verificar entrada/salida del modo de herramientas, rotación/resoluciones, cambio de estación y pulsaciones simultáneas.
-- **Aceptación:** navegación fiable entre estaciones; ningún toque perdido en plóter activo; panel cerrado discreto; sin regresiones en Classic, ratón o guardados; validar en Galaxy S23.
-- **Plan:** prototipo después del paquete táctil UX-002 a UX-005; no mezclar en V0.1a.3.
-- **Prioridad/estado/release:** P1 · Diseño conceptual acordado · Sin asignar.
+#### UX-010 — Navigation Panel V1
+- **Objetivo:** acceso rápido a estaciones mediante una muesca lateral que abre un panel de cinco botones. Al elegir un destino, se cambia de estación y se cierra el panel. El toque fuera lo cierra.
+- **Exclusión:** mientras estén activas las herramientas del plóter, el panel y su activador quedan fuera de la interacción. No interceptan selección, trazo, CLICK, zoom ni desplazamiento.
+- **Diseño:** reutilizar la navegación y los identificadores de estación existentes. Los destinos y su orden se documentarán en la propuesta técnica con la especificación aprobada.
+- **Aceptación:** verificar los cinco botones, cierre, cambio de estación, resolución y rotación, y ausencia de regresiones en el plóter, Classic, ratón y guardados. Validar en Galaxy S23.
+- **Estado:** último hito previo a `v1.0.0`. Previsto para `v1.0.0-rc.1`. Implementación pendiente de autorización.
 
 #### UX-011 — Consolidación opcional de controles flotantes
 - **Idea:** evaluar qué botones flotantes añadidos por Extended pueden integrarse en el menú desplegable para mejorar limpieza visual. Separar navegación de herramientas táctiles; no ocultar controles imprescindibles durante trazado.
@@ -373,8 +363,8 @@
 
 ## 4. Dependencias y orden sugerido de exploración (no releases)
 
-1. **Cerrar controles táctiles**: UX-002 → UX-003 → UX-004 → UX-005; validar sobre UX-001.
-2. **Navegación lateral**: prototipo UX-010 tras validar UX-002 a UX-005; UX-011 solo si no perjudica plóter.
+1. **Conservar la base táctil integrada** con las regresiones de UX-001 a UX-005.
+2. **Navigation Panel V1** (UX-010) es el siguiente hito del roadmap. UX-011 queda como exploración posterior.
 3. **Prototipo visual comparativo del mar**: VIS-001 + investigar VIS-003; luego VIS-002/VIS-004 si aportan valor.
 4. **Progresión de carrera de bajo riesgo**: CAR-001 (historial) → CAR-002/CAR-003 (desafíos y colección) → CAR-005 (alto mando).
 5. **Progresión profunda**: CAR-006/CAR-007 (tripulación), CAR-008/CAR-009 (operaciones/guerra), evaluar SIM-001 más adelante.
@@ -398,17 +388,19 @@
 | 2026-12-18 | IA enemiga: primero medir búsqueda, ataques y reacción de convoyes ya existentes; evitar enemigos omniscientes, cambios a Classic o aumentos indiscriminados de agresividad. |
 | 2026-12-18 | Explorar música ambiental inspirada en la atmósfera de *La caza del Octubre Rojo* (AUD-001); la BSO comercial no se incluirá en una APK pública sin licencia. |
 | 2026-12-18 | Investigar identidad visual del submarino por clase (VIS-011), empezando por cubierta/torreta/armamento y sin rediseñar interiores genéricos sin evidencia. |
-
 | 2026-12-18 | Menú lateral de navegación UX-010 inspirado en SH II/III: muesca izquierda en estaciones, completamente inactiva durante uso de herramientas del plóter; no incluir en siguiente paquete V0.1a.3. UX-011 evalúa posteriormente retirar controles flotantes redundantes. |
 | 2026-12-18 | Auditar doctrina histórica (SIM-007) y simplificación de incertidumbre tras pérdida de contacto antes de modificar IA; evaluar plausibilidad, no solo agresividad. |
 | 2026-12-18 | Carrera: estudiar misiones más variadas y órdenes dinámicas (CAR-011), inteligencia incompleta, decisiones de riesgo y evaluación más allá de tonelaje, sin convertir cada patrulla en cadena de eventos. |
 
-## 6. Registro de releases (pendiente de planificación)
+## 6. Registro de builds y versiones
 
-| Release | Rama/commit | Alcance (IDs) | APK/Actions | Pruebas S23 | Estado |
-|---|---|---|---|---|---|
-| Iteración experimental del plotter | `feature/mobile-touch-plotter` / `7abbd27e` | UX-001 | [Actions 50085937518](https://github.com/pblangar/SilentHeritage/actions/runs/50085937518) | Éxito comunicado por usuario, sin acta de QA formal | No integrado en `main` |
-| Próxima release | Por decidir | Por decidir | — | — | Sin planificar |
+| Versión o build | Rama o commit | Alcance | Evidencia | Estado |
+|---|---|---|---|---|
+| V0.1a.3 experimental | `main` / `58dd7c8` | UX-001 a UX-005 | [APK Android de main](https://github.com/pblangar/SilentHeritage/actions/runs/50481111224) y [PR #2](https://github.com/pblangar/SilentHeritage/pull/2) | Cambios integrados tras validación en S23. |
+| v0.9.0 | Base táctil de `main` | UX-001 a UX-005 | [Changelog](../CHANGELOG.md#mobile-090) | Base documentada. Tag y publicación pendientes de autorización. |
+| v1.0.0-rc.1 y siguientes | Commit aprobado de `main`, por determinar | Navigation Panel V1 | [Roadmap](../ROADMAP.md) | Candidatas previstas, pendientes de implementación y validación. |
+| v1.0.0 | Commit de la candidata aceptada, por determinar | Primera estable | [Procedimiento](../RELEASING.md#approval-and-release-procedure) | Pendiente de validación en S23 y autorización de publicación. |
+| v1.1.0 y siguientes | Por determinar | Mejora visual y funcional | [Roadmap](../ROADMAP.md) | Plan provisional. |
 
 ## 7. Plantilla para nuevas ideas
 

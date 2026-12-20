@@ -10,5 +10,5 @@ The roadmap is provisional. Milestones depend on Android testing and approval.
 | v1.1.0 and later | New visual and functional improvements. Select scope from the backlog based on testing and distribution rights. |
 
 Patch releases address defects within a milestone. The
-[existing mobile backlog](https://github.com/pblangar/SilentHeritage/blob/docs/mobile-backlog/docs/mobile-backlog.md)
+[existing mobile backlog](docs/mobile-backlog.md)
 remains the record for individual proposals and acceptance criteria.
