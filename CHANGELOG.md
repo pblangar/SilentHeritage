@@ -1,5 +1,23 @@
 # Changelog
 
+## Mobile [0.1.0]
+
+First Silent Heritage Mobile release. This version covers the
+Android Extended touch changes integrated in PR #2 and validated on the Galaxy S23.
+
+- Added a relative precision cursor and an invisible CLICK zone for drawing and
+  placing chart elements. The zone grew by 50% from the previous prototype.
+- Added direct taps for chart tools and exit controls. Two-finger pan and zoom
+  remain available when both touches start outside CLICK.
+- Added horizontal drag on the original engine telegraph to preview discrete
+  orders and confirm on release. The speedometer shows actual speed.
+- Fixed the telegraph preview arrow in the red-lit GAUGES panel.
+
+The APK uses application ID `com.conningtower.silentheritage.extended`. It
+requires the player's own Silent Hunter installation files. For installation
+over an older APK, Android requires the same signing certificate and an
+eligible version code. See [the migration notes](https://github.com/pblangar/SilentHeritage/blob/main/RELEASING.md#android-signing-and-migration).
+
 ## [0.3.0] - 2026-10-27
 
 ### Added

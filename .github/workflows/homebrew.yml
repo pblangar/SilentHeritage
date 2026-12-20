@@ -24,7 +24,8 @@ concurrency:
 
 jobs:
   formula:
-    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    # This fork reserves v* releases for Mobile. See RELEASING.md.
+    if: github.repository != 'pblangar/SilentHeritage' && (github.event_name == 'workflow_dispatch' || !github.event.release.prerelease)
     runs-on: ubuntu-24.04
     # The environment's secret: the tap's deploy key. Its deployment rules
     # admit the v* tags (a published release) and main (a run by hand).
