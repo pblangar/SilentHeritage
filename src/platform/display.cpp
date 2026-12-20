@@ -141,6 +141,11 @@ struct Display::Impl {
   TouchPress touch_press;
   std::function<bool(int, int)> touch_reach;
   InputEvent held_press;
+  std::optional<ScreenRect> click_area;
+  bool click_pressed = false;
+  std::uint64_t hint_until = 0;
+  bool skip_touch_mouse = false;
+  bool cancelled_touch_up = false;
 
   // Confines the mouse while fullscreen to the picture (away from the
   // other displays and the black bars of a screen of another shape), frees
@@ -248,6 +253,7 @@ struct Display::Impl {
           held_press.x = x;
           held_press.y = y;
           held_press.button = MouseButton::kLeft;
+          held_press.from_touch = true;
         }
         return touch_press.kind() != TouchPress::Kind::kPassed;
       }
@@ -263,6 +269,7 @@ struct Display::Impl {
         SDL_Event cancel;
         const bool cancelled =
             SDL_PeepEvents(&cancel, 1, SDL_PEEKEVENT, SDL_EVENT_FINGER_CANCELED, SDL_EVENT_FINGER_CANCELED) > 0;
+        cancelled_touch_up = cancelled;
         if (touch_press.up(cancelled)) {
           InputEvent release = held_press;
           release.type = EventType::kMouseUp;
@@ -455,6 +462,29 @@ struct Display::Impl {
     capture.clear();
   }
 
+  void draw_click_area() {
+    if (!click_area || (!click_pressed && SDL_GetTicks() >= hint_until)) {
+      return;
+    }
+    const ScreenRect& area = *click_area;
+    const float x = static_cast<float>(frame_x() + area.x);
+    const float y = static_cast<float>(area.y);
+    const SDL_FRect bounds{x, y, static_cast<float>(area.w), static_cast<float>(area.h)};
+    const SDL_FRect label{x + (bounds.w - 52) / 2, y + 6, 52, 18};
+    SDL_BlendMode blend;
+    SDL_GetRenderDrawBlendMode(renderer, &blend);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer, 12, 21, 22, 145);
+    SDL_RenderFillRect(renderer, &label);
+    SDL_SetRenderDrawColor(renderer, 255, 234, 176, 175);
+    if (!click_pressed) {
+      SDL_RenderRect(renderer, &bounds);
+    }
+    SDL_RenderRect(renderer, &label);
+    SDL_RenderDebugText(renderer, label.x + 6, label.y + 5, "CLICK");
+    SDL_SetRenderDrawBlendMode(renderer, blend);
+  }
+
   // Shows the picture's texture and the command button.
   void render() {
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
@@ -471,6 +501,7 @@ struct Display::Impl {
       const SDL_FRect bottom{(static_cast<float>(screen_w) - w) / 2, static_cast<float>(kScreenHeight) - h, w, h};
       SDL_RenderTexture(renderer, bottom_texture, nullptr, &bottom);
     }
+    draw_click_area();
     render_cursor(x);
     if (panel_view && panel_shown) {
       sync_panel_window();
@@ -647,7 +678,20 @@ std::optional<InputEvent> Display::poll() {
     }
     if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
         e.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+      const bool motion = e.type == SDL_EVENT_MOUSE_MOTION;
+      const bool synthetic = (motion ? e.motion.which : e.button.which) == SDL_TOUCH_MOUSEID;
+      if (synthetic && e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+        impl_->skip_touch_mouse = impl_->click_area.has_value();
+      }
+      const bool skip = synthetic && (impl_->click_area || impl_->skip_touch_mouse);
+      if (synthetic && e.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+        impl_->skip_touch_mouse = false;
+      }
       if (const std::optional<PanelInput> in = impl_->panel_input(e); in && in->consumed) {
+        // An open ORDERS panel or its floating button owns this contact.
+        if (skip && e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+          impl_->touch_press.down(false, false);
+        }
         if (in->command) {
           // Typed like a key of the keyboard: down, then up.
           const PanelKey k = panel_command_key(*in->command);
@@ -661,6 +705,11 @@ std::optional<InputEvent> Display::poll() {
           impl_->pending.push_back(up);
           return down;
         }
+        continue;
+      }
+      // Take raw fingers even in the system gesture strip. A cancelled
+      // finger is a cancellation, never a delayed edge tap.
+      if (skip) {
         continue;
       }
     }
@@ -678,6 +727,11 @@ std::optional<InputEvent> Display::poll() {
       case SDL_EVENT_QUIT:
         out.type = EventType::kQuit;
         return out;
+      case SDL_EVENT_WILL_ENTER_BACKGROUND:
+        if (!impl_->click_area) {
+          break;
+        }
+        [[fallthrough]];
       case SDL_EVENT_WINDOW_FOCUS_LOST:
         out.type = EventType::kFocusLost;
         return out;
@@ -786,6 +840,8 @@ std::optional<InputEvent> Display::poll() {
         out.x = static_cast<int>(std::floor(e.button.x)) - impl_->frame_x();
         out.y = static_cast<int>(std::floor(e.button.y));
         out.button = to_button(e.button.button);
+        out.from_touch = e.button.which == SDL_TOUCH_MOUSEID;
+        out.cancelled = out.from_touch && out.type == EventType::kMouseUp && impl_->cancelled_touch_up;
         return out;
       case SDL_EVENT_FINGER_DOWN:
       case SDL_EVENT_FINGER_MOTION:
@@ -795,9 +851,14 @@ std::optional<InputEvent> Display::poll() {
         out.type = e.type == SDL_EVENT_FINGER_DOWN     ? EventType::kFingerDown
                    : e.type == SDL_EVENT_FINGER_MOTION ? EventType::kFingerMove
                                                        : EventType::kFingerUp;
-        out.x = static_cast<int>(e.tfinger.x);
-        out.y = static_cast<int>(e.tfinger.y);
+        if (impl_->click_area && (e.tfinger.touchID == SDL_MOUSE_TOUCHID || e.tfinger.touchID == SDL_PEN_TOUCHID)) {
+          break;
+        }
+        out.x = impl_->click_area ? static_cast<int>(std::floor(e.tfinger.x)) - impl_->frame_x()
+                                  : static_cast<int>(e.tfinger.x);
+        out.y = impl_->click_area ? static_cast<int>(std::floor(e.tfinger.y)) : static_cast<int>(e.tfinger.y);
         out.finger = static_cast<std::int64_t>(e.tfinger.fingerID);
+        out.cancelled = e.type == SDL_EVENT_FINGER_CANCELED;
         return out;
       case SDL_EVENT_MOUSE_WHEEL:
         out.type = EventType::kMouseWheel;
@@ -850,6 +911,14 @@ void Display::set_command_panel(CommandPanel& panel, const CommandIcons& icons) 
 }
 
 void Display::set_touch_reach(std::function<bool(int x, int y)> reach) { impl_->touch_reach = std::move(reach); }
+
+void Display::set_touchpad(std::optional<ScreenRect> area, bool pressed) {
+  if (area && impl_->hint_until == 0) {
+    impl_->hint_until = SDL_GetTicks() + 1800;
+  }
+  impl_->click_area = area;
+  impl_->click_pressed = pressed;
+}
 
 void Display::open_command_panel_above(const ScreenRect& area) {
   if (impl_->panel == nullptr) {

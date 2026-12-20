@@ -106,6 +106,90 @@ TEST_CASE("Wide screen: mouse positions are those of the frame shown", "[wide]")
   }
 }
 
+TEST_CASE("SDL maps the touchpad corner on a wide Android-sized window", "[wide][precision]") {
+  SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+  Display display("test", 1, Scaling::kSharp, true, 2340, 1080);
+  while (display.poll()) {
+  }
+  REQUIRE(display.screen_width() == 1040);
+  ui::EventQueue queue([] { return 0u; });
+  ui::Mouse mouse(queue, display.screen_width(), kScreenHeight);
+  mouse.start_touchpad(520, 200);
+  const ClipRect r = mouse.click_area();
+  display.set_touchpad(ScreenRect{r.left, r.top, r.right - r.left + 1, r.bottom - r.top + 1}, false);
+  display.present(Image8(1040, kScreenHeight), Palette{});
+  int count = 0;
+  SDL_Window** windows = SDL_GetWindows(&count);
+  REQUIRE(count == 1);
+  const SDL_WindowID window = SDL_GetWindowID(windows[0]);
+  SDL_free(windows);
+  const auto finger = [window](SDL_EventType type, SDL_FingerID id, float x, float y) {
+    SDL_Event e{};
+    e.type = type;
+    e.tfinger.windowID = window;
+    e.tfinger.touchID = 1;
+    e.tfinger.fingerID = id;
+    e.tfinger.x = x / 2340;
+    e.tfinger.y = y / 1080;
+    REQUIRE(SDL_PushEvent(&e));
+  };
+  const auto button = [window](SDL_EventType type) {
+    SDL_Event e{};
+    e.type = type;
+    e.button.windowID = window;
+    e.button.which = SDL_TOUCH_MOUSEID;
+    e.button.button = SDL_BUTTON_LEFT;
+    e.button.x = 377;
+    e.button.y = 865;
+    REQUIRE(SDL_PushEvent(&e));
+  };
+  button(SDL_EVENT_MOUSE_BUTTON_DOWN);
+  finger(SDL_EVENT_FINGER_DOWN, 3, 377, 865);
+  finger(SDL_EVENT_FINGER_DOWN, 7, 379, 865);
+  finger(SDL_EVENT_FINGER_MOTION, 7, 424, 820);
+  button(SDL_EVENT_MOUSE_BUTTON_UP);
+  finger(SDL_EVENT_FINGER_CANCELED, 3, 377, 865);
+  finger(SDL_EVENT_FINGER_UP, 7, 424, 820);
+  int fingers = 0;
+  while (const auto e = display.poll()) {
+    REQUIRE_FALSE(e->from_touch);
+    if (e->type == EventType::kFingerDown || e->type == EventType::kFingerMove) {
+      mouse.touch(e->finger, e->x, e->y, e->type == EventType::kFingerDown);
+      ++fingers;
+      CHECK(mouse.touchpad_pressed());
+      CHECK(mouse.touches().size() <= 1);
+      if (fingers == 1) {
+        CHECK(e->x == 167);
+        CHECK(e->y == 384);
+      }
+    } else if (e->type == EventType::kFingerUp) {
+      CHECK(e->cancelled == (e->finger == 3));
+      mouse.lift(e->finger, e->cancelled);
+      ++fingers;
+    }
+  }
+  CHECK(fingers == 5);
+  CHECK(mouse.x() == 540);
+  CHECK(mouse.y() == 180);
+  CHECK_FALSE(mouse.touchpad_pressed());
+  REQUIRE(queue.size() == 1);
+  CHECK(queue.get()->cancelled);
+  const auto physical = move_mouse(display, 225, 450);
+  REQUIRE(physical);
+  CHECK(physical->x == 100);
+  CHECK(physical->y == 200);
+  display.set_touchpad(std::nullopt, false);
+  button(SDL_EVENT_MOUSE_BUTTON_DOWN);
+  button(SDL_EVENT_MOUSE_BUTTON_UP);
+  int edges = 0;
+  while (const auto e = display.poll()) {
+    if (e->from_touch) {
+      ++edges;
+    }
+  }
+  CHECK(edges == 2);
+}
+
 TEST_CASE("Wide screen: the GUI's screen is resized in place with the mouse's bounds", "[wide]") {
   SH_REQUIRE_INSTALL(install);  // the skin's tables
   static_cast<void>(install);

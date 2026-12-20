@@ -25,6 +25,8 @@ concurrency:
 
 jobs:
   version:
+    # This fork reserves v* releases for Mobile. See RELEASING.md.
+    if: github.repository != 'pblangar/SilentHeritage'
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}

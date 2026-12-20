@@ -117,6 +117,11 @@ struct Event {
   // The notches of a wheel event, up positive (no such event in the
   // original: posted by `Mouse::post_wheel` with no flags).
   int wheel = 0;
+  // Virtual mouse edges and motion from a relative touchpad. A cancelled
+  // release drops the press without activating the control beneath it.
+  bool from_touch = false;  // SDL's emulated mouse, distinct from a physical mouse.
+  bool touchpad = false;
+  bool cancelled = false;
 
   bool is_key() const { return (flags & kEventKey) != 0; }
 };
@@ -138,6 +143,8 @@ class EventQueue {
   std::optional<Event> peek(std::size_t n = 0) const;
   // Drops every pending event (`event_flush`).
   void flush();
+  // Drop only queued virtual input when leaving a touchpad context.
+  void discard_touchpad();
 
   // `event_queue_status`: the pending count and the lost-event counter.
   std::size_t size() const { return count_; }

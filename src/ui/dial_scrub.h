@@ -51,6 +51,10 @@ struct ScrubTarget {
   std::function<void()> changed;
   // Whether the dial takes clicks now (none: always).
   std::function<bool()> enabled;
+  // Touch-only discrete orders: fixed travel per step, no wheel or acceleration.
+  // Returns the number of available settings at press time. The ghost
+  // appears immediately so a held touch can preview the initial order.
+  std::function<int()> touch_steps = {};
 };
 
 class DialScrubber {
@@ -75,15 +79,14 @@ class DialScrubber {
   // Whether the events are taken: a setting in progress, or the rest of a
   // cancelled press.
   bool capturing() const { return target_.has_value() || swallow_; }
-  // Whether the pending value is from a drag past the threshold (the tap
-  // shows no ghost).
+  // Whether the press has moved past the drag threshold.
   bool dragging() const { return drag_.dragging(); }
   // The press's screen position (the readout avoids the finger).
   int press_y() const { return drag_.press_y(); }
 
  private:
   enum class Mode : std::uint8_t { kPress, kWheel };
-  std::optional<std::size_t> hit(int x, int y) const;
+  std::optional<std::size_t> hit(int x, int y, bool touch = false) const;
   void notify();
   void give();
   void cancel();
@@ -94,6 +97,8 @@ class DialScrubber {
   PointerDrag drag_;
   std::optional<ScrubValue> value_;
   Event press_;
+  int touch_remainder_ = 0;
+  std::uint32_t touch_press_tick_ = 0;
   std::uint32_t wheel_tick_ = 0;
   // A cancelled press: its events are taken up to the buttons' release.
   bool swallow_ = false;

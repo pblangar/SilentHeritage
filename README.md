@@ -96,7 +96,12 @@ many more quality-of-life improvements and new content to the game.
 - **Chart tools:** the chart's TOOLS button opens a toolbox to draw on the
   map (pencil, lines labelled with range and bearing, range circles, marks
   with the time they were put, notes, a ruler, an eraser and undo).
-- **Chart scrolling:** drag the chart with the mouse or a finger to scroll it.
+- **Chart scrolling** works by dragging the map with the mouse or a finger.
+  Android Extended turns CHART TOOLS and PLOT COURSE into a
+  [relative touchpad](docs/mobile-plotter.md). Slide one thumb to aim,
+  press the lower-left corner with the other to click, or hold it to draw.
+  Start both fingers outside that corner to scroll and zoom. Tap a toolbox
+  button, EXIT or CONN directly.
 - **Chart zooming:** zoom the chart smoothly with the mouse wheel or a
   two-finger pinch.
 - **Command bar on the chart:** the chart shows the command bar like the
@@ -109,6 +114,8 @@ many more quality-of-life improvements and new content to the game.
 - **Turning the views:** drag the bridge, periscope, TBT or deck gun view to
   turn it, and flick it to keep it turning for a moment.
 - **Precise dials:** drag a dial sideways to set its value.
+  On Android, hold the engine telegraph and drag horizontally to preview
+  one order at a time. Release to confirm.
 - **Command bar:** the ORDERS button can sit in the bottom bar, float as in
   the Classic version, or be hidden.
 - **Live ORDERS panel:** on touch screens, the ORDERS panel shows the

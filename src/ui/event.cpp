@@ -45,6 +45,17 @@ std::optional<Event> EventQueue::peek(std::size_t n) const {
   return ring_[(head_ + n) % kCapacity];
 }
 
+void EventQueue::discard_touchpad() {
+  std::size_t kept = 0;
+  for (std::size_t i = 0; i < count_; ++i) {
+    const Event& event = ring_[(head_ + i) % kCapacity];
+    if (!event.touchpad) {
+      ring_[(head_ + kept++) % kCapacity] = event;
+    }
+  }
+  count_ = kept;
+}
+
 void EventQueue::flush() {
   head_ = 0;
   count_ = 0;

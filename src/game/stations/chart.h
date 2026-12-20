@@ -88,7 +88,7 @@ class ChartStation : public Station, private PanelSuspender {
   void process() override;  // chart_view_process (0x2a843)
   void update() override;   // chart_station_update (0x20f26)
   void close() override;    // chart_station_close (0x20de5)
-  bool capturing() const override { return nav_panel_ && nav_panel_->capturing(); }
+  bool capturing() const override { return pad_map_press_ || (nav_panel_ && nav_panel_->capturing()); }
   bool wide_layout() const override { return true; }
 
   // The view and the state the tests look at.
@@ -207,9 +207,17 @@ class ChartStation : public Station, private PanelSuspender {
   // Returns whether viewport pixel (`x`, `y`) is on the last point of the
   // line being drawn.
   bool on_line_end(std::int32_t x, std::int32_t y) const;
-  // Returns whether `event` was the extended chart's: the wheel, the
+  // Returns whether `event` was the extended chart's: touchpad, wheel,
   // middle button on the map, or Esc and a right click in the toolbox.
   bool tools_event(const ui::Event& event);
+  // The host supplies raw contacts only while the chart owns the touchpad.
+  std::optional<ui::Event> tap_target(int x, int y) const;
+  void sync_touchpad();
+  void stop_touchpad();
+  void cancel_pad_press();
+  bool pointer_on_map(int x, int y) const;
+  void step_map_pointer(int x, int y, std::uint8_t buttons);
+  void preview_waypoint(std::int32_t x, std::int32_t y);
   // A press of the left button on the map at viewport pixel (`x`, `y`) in
   // the extended chart, or of a finger in any (not in the original): it
   // clicks on the release unless it moves and scrolls the map.
@@ -390,6 +398,11 @@ class ChartStation : public Station, private PanelSuspender {
   // The annotation under the eraser, -1 none.
   int highlight_ = -1;
   ChartPointer pointer_;
+  // Saved across panel changes. While active the GUI mouse owns the position.
+  std::optional<std::array<int, 2>> pad_cursor_;
+  bool pad_map_press_ = false;
+  ui::Control* panel_exit_ = nullptr;
+  bool raised_tools_ = false;
   // The pointer position the overlays were last drawn for.
   std::array<int, 2> tools_mouse_{-1, -1};
   // The view's centre when a drag began (the drag scroll).

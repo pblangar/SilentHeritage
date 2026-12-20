@@ -146,6 +146,9 @@ class ControlBar : public CommandBar {
 
   // `control_bar_open` (0x48d02): builds the bar for `config` and draws it.
   void open(const BarConfig& config);
+  // The actual rightmost station button, including the expanded touch hotspot.
+  const ui::Control* first_station_button() const { return first_station_button_; }
+  void toggle_silent_running();
   // CommandBar: the main loop's calls.
   // Android's Back (`Event::back`) goes to the conn instead of the END
   // MISSION menu from the other stations.
@@ -270,7 +273,6 @@ class ControlBar : public CommandBar {
   void radar_depth();
   void steer_view_bearing();
   void view_ahead();
-  void toggle_silent_running();
   void jettison_debris();
   void man_aa_guns();
   void fire_tube(std::size_t tube);
@@ -286,6 +288,7 @@ class ControlBar : public CommandBar {
   bool escape_passthrough_ = false;  // 0x11dfcc
   std::int32_t button_slots_ = 0;    // 0x11dfec: buttons plus the compression button
   std::int32_t shown_compression_ = 1;  // 0x11dfe4
+  ui::Control* first_station_button_ = nullptr;
   SpriteButton* compression_button_ = nullptr;
   ui::TextField* clock_field_ = nullptr;
   std::int32_t message_state_ = 0;  // 0x11e024

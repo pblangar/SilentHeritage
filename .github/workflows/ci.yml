@@ -1,6 +1,6 @@
-# The tests, and the packages of every platform built as a check (unsigned,
-# kept a few days as the run's artifacts): on the pushes to main and the
-# pull requests. No secret: forks' pull requests run it too.
+# PRs and pushes to main run engine tests and build packages for verification.
+# The Mobile fork runs Extended engine tests here and checks its APK in
+# build-extended-apk.yml. Upstream keeps its full matrix.
 name: ci
 
 on:
@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [classic, extended]
+        variant: ${{ fromJSON(github.repository == 'pblangar/SilentHeritage' && '["extended"]' || '["classic","extended"]') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,6 +51,7 @@ jobs:
   # the game supports (13.3: libc++'s <format> and floating-point
   # <charconv>).
   test-macos:
+    if: github.repository != 'pblangar/SilentHeritage'
     name: test-macos (${{ matrix.variant }})
     strategy:
       fail-fast: false
@@ -74,6 +75,7 @@ jobs:
         run: ctest --test-dir build/debug -j "$(getconf _NPROCESSORS_ONLN)" --output-on-failure
 
   packages:
+    if: github.repository != 'pblangar/SilentHeritage'
     uses: ./.github/workflows/build.yml
     with:
       version: 0.0.0-ci.${{ github.run_number }}

@@ -4,6 +4,7 @@
 // software cursor drawn from CURSORS.SHP with its show / hide counter.
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -95,7 +96,8 @@ class Mouse {
   // released bits, if any changed. `shift` is the BIOS shift state (0x417).
   // The position is limited to the screen (and the band), the pointer
   // (`pointer_x`) is not. While the motion is frozen neither is updated.
-  void update(int x, int y, std::uint8_t buttons, std::uint8_t shift);
+  void update(int x, int y, std::uint8_t buttons, std::uint8_t shift, bool from_touch = false,
+              bool cancelled = false);
   // Posts a key event as `input_timer_isr` does for each BIOS keyboard word
   // `bios_word`: an extended key's 0xe0 ASCII byte is dropped (input mode
   // bit 0x1000 is never set by the game), and the mouse state is attached.
@@ -132,12 +134,25 @@ class Mouse {
   int pointer_x() const { return pointer_x_; }
   int pointer_y() const { return pointer_y_; }
 
-  // The fingers on a touch screen, in the order they touched (not in the
-  // original: the first one is also the left button). `touch` adds or
-  // moves finger `id`, `lift` removes it.
-  void touch(std::int64_t id, int x, int y);
-  void lift(std::int64_t id);
+  // In ordinary mode the first finger also arrives as a mouse button.
+  // In touchpad mode only real finger downs can acquire a role. The
+  // navigation list never includes the finger holding the virtual button.
+  void touch(std::int64_t id, int x, int y, bool down = true);
+  void lift(std::int64_t id, bool cancelled = false, std::optional<std::array<int, 2>> at = std::nullopt);
+  void interrupt_touch();
   const std::vector<Touch>& touches() const { return touches_; }
+
+  // A relative touchpad for the extended chart. The click area uses the
+  // same logical pixels as the GUI and the feedback shown by the host.
+  // A direct tap may activate a registered GUI control without moving the cursor.
+  using TapTarget = std::function<std::optional<Event>(int x, int y)>;
+  void start_touchpad(int x, int y, TapTarget target = {});
+  void stop_touchpad();
+  bool touchpad_active() const { return pad_.has_value(); }
+  bool touchpad_pressed() const { return pad_ && pad_->click.has_value(); }
+  ClipRect click_area() const { return {0, height_ - 96, 167, height_ - 1}; }
+  std::optional<std::array<Touch, 2>> take_pinch_start();
+
   // Set by the host from the window's state (`kBand` by default).
   void set_edges(PointerEdges edges) { edges_ = edges; }
   PointerEdges edges() const { return edges_; }
@@ -181,7 +196,7 @@ class Mouse {
 
   // Whether `draw` draws the cursor at all (not in the original): not on
   // Android, where a finger points. The cursor's state is kept either way.
-  bool draws_cursor() const { return draws_cursor_; }
+  bool draws_cursor() const { return draws_cursor_ || touchpad_active(); }
   void set_draws_cursor(bool draws) { draws_cursor_ = draws; }
 
   // Not in the original: the host's drawing of the cursor beyond the
@@ -213,6 +228,16 @@ class Mouse {
   int pointer_y_ = 0;
   std::uint8_t buttons_ = 0;
   std::vector<Touch> touches_;
+  TapTarget tap_target_;
+  struct Touchpad {
+    std::optional<Event> tap;  // First outside contact, until motion or a second down.
+    std::optional<std::int64_t> click;
+    bool navigating = false;  // Latched until both navigation fingers lift.
+    std::optional<std::array<Touch, 2>> pinch_start;
+  };
+  std::optional<Touchpad> pad_;
+  void update_pointer(int x, int y, std::uint8_t buttons, std::uint8_t shift, bool touchpad,
+                      bool from_touch = false, bool cancelled = false);
   PointerEdges edges_ = PointerEdges::kBand;
   EdgeScrollPointer edge_scroll_pointer_ = EdgeScrollPointer::kPushBack;
   int frozen_ = 0;
