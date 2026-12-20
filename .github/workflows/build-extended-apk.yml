@@ -53,6 +53,15 @@ jobs:
               exit 1
             }
             python3 android/mobile_release.py notes "$TAG" CHANGELOG.md > notes.md
+            # GitHub attaches both generated source archives to the draft.
+            gh api "repos/$GITHUB_REPOSITORY/zipball/$TAG" > "$RUNNER_TEMP/source.zip"
+            gh api "repos/$GITHUB_REPOSITORY/tarball/$TAG" > "$RUNNER_TEMP/source.tgz"
+            unzip -Z1 "$RUNNER_TEMP/source.zip" > "$RUNNER_TEMP/source-entries"
+            tar -tzf "$RUNNER_TEMP/source.tgz" >> "$RUNNER_TEMP/source-entries"
+            if grep -E '^[^/]+/docs/screenshots(/|$)' "$RUNNER_TEMP/source-entries"; then
+              echo "::error::Release source archives contain screenshots of original game artwork"
+              exit 1
+            fi
           fi
 
       - name: Install Android build dependencies

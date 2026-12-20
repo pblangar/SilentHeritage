@@ -99,6 +99,8 @@ The build job has no signing credentials. The signing job uses
    Silent Hunter data. Review the licenses and contents of the APK, the
    source archives GitHub exposes with the tag, and any attachments for
    original game files, artwork, audio or other proprietary material.
+   `.gitattributes` excludes the upstream screenshots showing original artwork
+   from source archives. The workflow checks both GitHub formats.
    Publish the draft only after that review and explicit publication
    approval. A public RC requires the same review and approval.
 
