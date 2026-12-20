@@ -5,6 +5,92 @@ Mobile versions form a separate Semantic Versioning series from Silent Heritage
 upstream. The fork reserves `v*` release tags for Mobile. The inherited desktop
 release and Homebrew jobs skip this fork.
 
+## Development and merge governance
+
+This process applies to every feature, fix, refactor and release for Android
+Extended. The Samsung Galaxy S23 is the reference device. `main` holds
+approved, integrated work. Use GitHub as the record for code, technical
+decisions, versions and approvals. Keep the existing
+[roadmap](ROADMAP.md), [changelog](CHANGELOG.md) and
+[mobile backlog](https://github.com/pblangar/SilentHeritage/blob/docs/mobile-backlog/docs/mobile-backlog.md)
+current as their contents change.
+
+### Responsibilities
+
+| Role | Responsibility |
+| --- | --- |
+| Codex | Inspect, propose, implement and test the change. Open the PR, address findings on the same branch and prepare release artifacts when authorized. |
+| ChatGPT | Independently review the PR when the owner requests it. Assess the code and evidence, report findings and give a technical verdict. Review release evidence when requested. |
+| Project owner | Set requirements and priorities, validate the experimental APK on the S23 when applicable, authorize merges, validate signed candidates and authorize publication. |
+
+Codex works on a development branch. Direct changes to `main`, PR merges,
+official tags and releases require explicit authorization from the owner.
+Approval of a PR covers that PR. Authorization to prepare a candidate and
+authorization to publish a stable release are separate decisions.
+
+### From inspection to pull request
+
+1. **Inspect and propose.** Check the current `main`, branches and open PRs.
+   Read the relevant code and documentation, verify existing behavior, and
+   identify what can be reused. Propose the scope, files, technical decisions,
+   risks and tests before implementing.
+2. **Implement on a branch.** Start from the updated `main` and use a descriptive
+   name such as `feature/`, `fix/`, `chore/` or `docs/`. Keep commits clear,
+   small and reversible. Stay within the authorized scope, preserve engine and
+   save compatibility, justify new dependencies and obtain authorization
+   before changing protected original assets. Record included release changes
+   in `CHANGELOG.md` under `## Mobile [MAJOR.MINOR.PATCH]`, and update the
+   roadmap and backlog when scope or status changes.
+3. **Run tests.** Use the two official [Mobile CI](#mobile-ci) checks
+   and add focused tests for the change. Use the Android Extended CI of this
+   fork and keep the inherited desktop matrices out of its routine runs.
+4. **Open a PR to `main`.** Include all of the following. Record pending checks
+   and update the PR with their actual results.
+
+   - Objective and scope.
+   - Implementation summary.
+   - Changed files.
+   - Design decisions.
+   - Risks and limitations.
+   - Automated tests run.
+   - Results and links for the official checks.
+   - Experimental APK link when applicable.
+   - Manual validation checklist, or why device testing does not apply.
+   - Exact head commit SHA, matching the evidence being reviewed.
+
+### Independent technical review and owner approval
+
+At the owner's request, ChatGPT reviews the exact PR head independently of
+implementation. Where relevant, examine architecture, maintainability, code
+quality, reuse, event handling and interfaces, performance, stability,
+security, compatibility, regression risk and test evidence. Record the SHA,
+findings and one verdict in the PR.
+
+| Verdict | Meaning |
+| --- | --- |
+| Technical approval | No blocking issues found. |
+| Approval with observations | Recorded recommendations are non-blocking. |
+| Changes requested | Blocking findings need correction before merge. |
+
+This review is separate from GitHub Actions and does not replace a specialist
+human audit. For requested changes, Codex updates the same branch and PR.
+After any subsequent change, record the new SHA, recheck affected tests and
+return the changed work for independent review. Renew any device validation
+affected by the change.
+
+For a merge, record all four conditions for the current PR head:
+
+1. Both official checks pass.
+2. The independent review has cleared blocking findings.
+3. The owner accepts the functional validation on the S23 when the change
+   affects the game. Record when device testing does not apply.
+4. The owner explicitly authorizes merging that revision.
+
+Avoid automatic merges. Check for conflicts and confirm the head still matches
+the approved SHA just before merging. After integration verify that the
+resulting tree on `main` matches the reviewed changes and both checks pass
+again. Retain the PR, commit and CI links in GitHub.
+
 ## Mobile CI
 
 On each pull request and push to `main` in this fork, two workflows run
@@ -170,17 +256,23 @@ deletes the app's private data, including any locally imported game data.
 
 ## Approval and release procedure
 
-1. **Develop and test.** Work on a feature branch, update `CHANGELOG.md` under
-   `## Mobile [MAJOR.MINOR.PATCH]`, and open a PR against `main`. Run CI and
-   install the feature APK on a test device. For the v0.9.0 baseline check the chart tools,
+Use the [development and merge governance](#development-and-merge-governance)
+for every PR included in a release. One release may collect several approved
+PRs. The release has its own validation and authorization in addition to
+those PRs. Experimental APKs come from development branches, use the
+temporary version and debug signing described above, and support feature
+validation. Official candidates use the persistent Android signing key.
+
+1. **Authorize preparation.** Record the target version, exact approved
+   `main` commit, included PRs, and the owner's explicit authorization to
+   prepare the release candidate. An official tag or signed draft also
+   requires authorization. Keep the signed package and its validation
+   evidence linked to the tag and commit in GitHub.
+2. **Plan device checks.** For the v0.9.0 baseline check the chart tools,
    waypoint placement, CLICK near the pinch area, clean exit, the telegraph
    in both lighting modes, and save/load and resume on the Galaxy S23. For
    the v1.0.0 candidates, also exercise Navigation Panel V1 and its
    interaction with those controls.
-2. **Approve and merge.** Record the tested SHA, device and results in the PR.
-   Merge only after approval. Verify the merged tree includes the reviewed
-   changes and run CI on `main`. This authorizes integration. Release
-   approval happens separately.
 3. **Tag the baseline or a candidate.** Once authorized, the current touch
    baseline uses `v0.9.0` and the same signed draft workflow for internal
    validation. For an RC, create an annotated
@@ -194,13 +286,19 @@ deletes the app's private data, including any locally imported game data.
 
 4. **Validate the signed candidate.** Use the APK attached to the GitHub
    Release draft. Share it privately with approved testers as needed. Verify
-   the checksum, clean install, and update over the previous official version
-   if one exists. Confirm candidate version, saves, and the same touch checks
-   used in the PR. If code changes, repeat review and use a new RC tag.
-5. **Prepare the first stable draft, v1.0.0.** After release approval, verify that the
-   accepted RC commit is still the tip of `main`. Create and push
-   the annotated stable tag on that commit and dispatch the workflow with the
-   stable tag. If `main` has advanced, test a new RC before promoting it.
+   the APK version and code, certificate fingerprint, archive contents,
+   checksums and commit. On the Galaxy S23, test clean installation and an
+   update over the previous official APK when available, the included
+   functionality, regressions, and save/load and save compatibility. Follow
+   the [migration procedure](#preserve-saves-before-migrating-an-experimental-apk)
+   when a signing certificate differs. Record the device, commit, test
+   results, and known issues. The owner validates the candidate. Correct
+   failures on a new branch through a new PR, then obtain authorization for
+   a new RC after the fix is integrated.
+5. **Prepare the stable draft.** After the owner authorizes preparation of
+   the stable tag and draft, verify that the accepted RC commit is still the
+   tip of `main`. Create and push the annotated stable tag on that commit and
+   dispatch the workflow with the stable tag. If `main` has advanced, test a new RC before promoting it.
    Verify that the stable APK upgrades the signed RC on the S23 and opens its
    saves. The workflow creates a draft with the APK, notes, commit link,
    licenses and checksums. It leaves existing releases and drafts intact.
@@ -213,8 +311,12 @@ deletes the app's private data, including any locally imported game data.
    original game files, artwork, audio or other proprietary material.
    `.gitattributes` excludes the upstream screenshots showing original artwork
    from source archives. The workflow checks both GitHub formats.
-   Publish the draft only after that review and explicit publication
-   approval. A public RC requires the same review and approval.
+   Verify applicable Google Play requirements before any Play distribution.
+   Keep the engine distribution separate from the original resources and
+   include only content with sufficient redistribution rights. Publish the
+   draft only after the owner separately and explicitly authorizes public
+   release of the specific version and artifacts. A public RC requires the
+   same review and approval.
 
 ## Upstream release reference
 
