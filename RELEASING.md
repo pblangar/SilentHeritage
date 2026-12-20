@@ -12,7 +12,7 @@ Extended. The Samsung Galaxy S23 is the reference device. `main` holds
 approved, integrated work. Use GitHub as the record for code, technical
 decisions, versions and approvals. Keep the existing
 [roadmap](ROADMAP.md), [changelog](CHANGELOG.md) and
-[mobile backlog](https://github.com/pblangar/SilentHeritage/blob/docs/mobile-backlog/docs/mobile-backlog.md)
+[mobile backlog](docs/mobile-backlog.md)
 current as their contents change.
 
 ### Responsibilities
