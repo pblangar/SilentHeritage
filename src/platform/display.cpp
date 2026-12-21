@@ -77,6 +77,70 @@ AspectRange window_aspect_range(bool wide_screen) {
   return {k43, wide_screen ? static_cast<float>(kMaxScreenWidth) / kScreenHeight : k43};
 }
 
+namespace {
+
+class BarTouchPress {
+ public:
+  bool active() const { return target_.has_value(); }
+  bool ready() const { return !active() && fingers_.empty(); }
+
+  using Finger = std::pair<SDL_TouchID, SDL_FingerID>;
+
+  void begin(BarTouchTarget target, int x, int y) {
+    target_ = target;
+    x_ = x;
+    y_ = y;
+    cancelled_ = false;
+  }
+
+  void finger_down(Finger finger) {
+    if (!fingers_.empty()) {
+      cancel();
+    }
+    if (std::find(fingers_.begin(), fingers_.end(), finger) == fingers_.end()) {
+      fingers_.push_back(finger);
+    }
+  }
+
+  void move(int x, int y) {
+    if (std::abs(x - x_) > target_->slop || std::abs(y - y_) > target_->slop) {
+      cancel();
+    }
+  }
+
+  std::optional<BarTouchTarget> lift(Finger finger, bool cancelled, int x, int y,
+                                     std::optional<BarTouchTarget> end) {
+    const auto found = std::find(fingers_.begin(), fingers_.end(), finger);
+    if (found == fingers_.end()) {
+      return std::nullopt;
+    }
+    if (active()) {
+      move(x, y);
+    }
+    const auto tap = active() && !cancelled && !cancelled_ && fingers_.size() == 1 && end && end->id == target_->id
+                         ? target_
+                         : std::nullopt;
+    fingers_.erase(found);
+    if (fingers_.empty()) {
+      target_.reset();
+    }
+    return tap;
+  }
+
+  void cancel() { cancelled_ = true; }
+  int x() const { return x_; }
+  int y() const { return y_; }
+
+ private:
+  std::optional<BarTouchTarget> target_;
+  int x_ = 0;
+  int y_ = 0;
+  bool cancelled_ = false;
+  std::vector<Finger> fingers_;
+};
+
+}  // namespace
+
 struct Display::Impl {
   SDL_Window* window = nullptr;
   SDL_Renderer* renderer = nullptr;
@@ -139,6 +203,8 @@ struct Display::Impl {
   // The press of the touch emulating the mouse, and the press held until
   // its finger lifts.
   TouchPress touch_press;
+  BarTouchPress bar_press;
+  std::function<std::optional<BarTouchTarget>(int, int)> bar_target;
   std::function<bool(int, int)> touch_reach;
   InputEvent held_press;
   std::optional<ScreenRect> click_area;
@@ -226,6 +292,66 @@ struct Display::Impl {
 
   // Returns the left column of the frame on the screen.
   int frame_x() const { return (screen_w - frame_w) / 2; }
+
+  // SDL delivers the emulated mouse down before the real finger down. Own
+  // both streams for a bar tap, but only the real release can commit it.
+  bool capture_bar(const SDL_Event& e) {
+    const bool captured = bar_press.active();
+    switch (e.type) {
+      case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        if (e.button.which != SDL_TOUCH_MOUSEID) {
+          bar_press.cancel();
+        }
+        [[fallthrough]];
+      case SDL_EVENT_MOUSE_BUTTON_UP:
+        return captured && e.button.which == SDL_TOUCH_MOUSEID;
+      case SDL_EVENT_MOUSE_MOTION:
+        return captured && e.motion.which == SDL_TOUCH_MOUSEID;
+      case SDL_EVENT_FINGER_DOWN:
+      case SDL_EVENT_FINGER_MOTION:
+      case SDL_EVENT_FINGER_UP:
+      case SDL_EVENT_FINGER_CANCELED: {
+        if (e.tfinger.touchID == SDL_MOUSE_TOUCHID || e.tfinger.touchID == SDL_PEN_TOUCHID) {
+          return false;
+        }
+        const BarTouchPress::Finger finger{e.tfinger.touchID, e.tfinger.fingerID};
+        if (!captured) {
+          if (e.type == SDL_EVENT_FINGER_DOWN) {
+            bar_press.finger_down(finger);
+          } else if (e.type != SDL_EVENT_FINGER_MOTION) {
+            bar_press.lift(finger, false, 0, 0, std::nullopt);
+          }
+          return false;
+        }
+        SDL_Event r = e;
+        SDL_ConvertEventToRenderCoordinates(renderer, &r);
+        const int x = static_cast<int>(std::floor(r.tfinger.x)) - frame_x();
+        const int y = static_cast<int>(std::floor(r.tfinger.y));
+        if (e.type == SDL_EVENT_FINGER_DOWN) {
+          bar_press.finger_down(finger);
+        } else if (e.type == SDL_EVENT_FINGER_MOTION) {
+          bar_press.move(x, y);
+        } else {
+          const auto end = bar_target ? bar_target(x, y) : std::nullopt;
+          if (const auto tap = bar_press.lift(finger, e.type == SDL_EVENT_FINGER_CANCELED, x, y, end)) {
+            pending.push_back({.type = EventType::kBarTap, .x = bar_press.x(), .y = bar_press.y(),
+                               .bar_target = tap->id});
+          }
+        }
+        return true;
+      }
+      case SDL_EVENT_WILL_ENTER_BACKGROUND:
+      case SDL_EVENT_WINDOW_FOCUS_LOST:
+      case SDL_EVENT_WINDOW_RESIZED:
+      case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+      case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+      case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+      case SDL_EVENT_WINDOW_SAFE_AREA_CHANGED:
+        bar_press.cancel();
+        break;
+    }
+    return false;
+  }
 
   // Filters the events SDL makes of a touch (`TouchPress`), in window
   // coordinates. Returns true when `e` is dropped or held; a held press made
@@ -670,6 +796,14 @@ std::optional<InputEvent> Display::poll() {
   }
   SDL_Event e;
   while (SDL_PollEvent(&e)) {
+    if (impl_->bar_target && impl_->capture_bar(e)) {
+      if (!impl_->pending.empty()) {
+        const InputEvent tap = impl_->pending.front();
+        impl_->pending.pop_front();
+        return tap;
+      }
+      continue;
+    }
     if (e.type == SDL_EVENT_MOUSE_MOTION && e.motion.timestamp >= impl_->warp_ns &&
         e.motion.which != SDL_TOUCH_MOUSEID && e.motion.which != SDL_PEN_MOUSEID) {
       // The pointer itself (no finger nor pen), moved since the last warp.
@@ -711,6 +845,17 @@ std::optional<InputEvent> Display::poll() {
       // finger is a cancellation, never a delayed edge tap.
       if (skip) {
         continue;
+      }
+      if (synthetic && e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT &&
+          impl_->bar_target && impl_->bar_press.ready()) {
+        SDL_Event r = e;
+        SDL_ConvertEventToRenderCoordinates(impl_->renderer, &r);
+        const int x = static_cast<int>(std::floor(r.button.x)) - impl_->frame_x();
+        const int y = static_cast<int>(std::floor(r.button.y));
+        if (const auto target = impl_->bar_target(x, y)) {
+          impl_->bar_press.begin(*target, x, y);
+          continue;
+        }
       }
     }
     if (impl_->hold_touch(e)) {
@@ -908,6 +1053,23 @@ void Display::set_command_panel(CommandPanel& panel, const CommandIcons& icons) 
   impl_->panel_view = std::make_unique<CommandPanelView>(impl_->renderer, icons);
   impl_->panel = &panel;
   impl_->sync_panel_window();
+}
+
+BarTouchMetrics Display::command_bar_metrics(int width) const {
+  int w = 0;
+  int h = 0;
+  SDL_GetWindowSize(impl_->window, &w, &h);
+  SDL_Rect safe{0, 0, w, h};
+  if (!SDL_GetWindowSafeArea(impl_->window, &safe) || safe.w <= 0) {
+    safe = {0, 0, w, h};
+  }
+  const float density = SDL_GetWindowPixelDensity(impl_->window);
+  const float scale = density > 0 ? SDL_GetWindowDisplayScale(impl_->window) / density : 0;
+  return bar_touch_metrics(w, h, safe.x, safe.x + safe.w, width, kScreenHeight, scale);
+}
+
+void Display::set_bar_touch_target(std::function<std::optional<BarTouchTarget>(int, int)> target) {
+  impl_->bar_target = std::move(target);
 }
 
 void Display::set_touch_reach(std::function<bool(int x, int y)> reach) { impl_->touch_reach = std::move(reach); }

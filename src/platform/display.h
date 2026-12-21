@@ -10,6 +10,7 @@
 #include <string_view>
 
 #include "assets/shp.h"
+#include "core/bar_touch.h"
 #include "core/image.h"
 #include "core/side_fill.h"
 #include "platform/command_panel.h"
@@ -40,6 +41,7 @@ enum class EventType : std::uint8_t {
   kFingerDown,
   kFingerMove,
   kFingerUp,
+  kBarTap,
 };
 
 enum class MouseButton : std::uint8_t { kNone, kLeft, kRight, kMiddle };
@@ -71,6 +73,7 @@ struct InputEvent {
   int wheel = 0;
   std::int64_t finger = 0;
   bool from_touch = false;  // A mouse button emulated by a finger.
+  std::uint64_t bar_target = 0;
   bool cancelled = false;   // A finger taken over by the system.
 };
 
@@ -209,6 +212,8 @@ class Display {
   // Sets where a touch may press (`reach` of a position as `poll` gives
   // it): a touch starting elsewhere presses nothing (`TouchPress`). Without
   // one, the frame.
+  BarTouchMetrics command_bar_metrics(int width) const;
+  void set_bar_touch_target(std::function<std::optional<BarTouchTarget>(int, int)> target);
   void set_touch_reach(std::function<bool(int x, int y)> reach);
   // While the chart owns raw fingers, suppress SDL's duplicate mouse and
   // show the click area only on first use and while pressed.

@@ -417,10 +417,12 @@ std::optional<ui::Event> ChartStation::tap_target(int x, int y) const {
   const ui::HotspotTable& spots = env_.gui.hotspots();
   for (int i = static_cast<int>(spots.size()) - 1; i >= 0; --i) {
     const auto& h = spots[i];
-    if (!h.enabled() || !h.control || x < h.x0 || x > h.x1 || y < h.y0 || y > h.y1) {
+    const bool bar_exit = h.control == env_.bar.first_station_button();
+    const int top = h.y0 - (bar_exit ? env_.bar.plotter_exit_above() : 0);
+    if (!h.enabled() || !h.control || x < h.x0 || x > h.x1 || y < top || y > h.y1) {
       continue;
     }
-    const bool exit = h.control == env_.bar.first_station_button() || h.control == panel_exit_;
+    const bool exit = bar_exit || h.control == panel_exit_;
     const bool tool = panel() == ChartPanel::kTools && h.owner == panel_dialog_.get() &&
                       !panels_.locked() && !zoom_box_.is_open() && !env_.gui.mouse().touchpad_pressed();
     if ((exit || tool) && !h.control->is_disabled(h.sub)) {

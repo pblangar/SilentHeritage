@@ -3,6 +3,8 @@
 // implements it with SDL (app/game_app.h); the tests with scripted input.
 #pragma once
 
+#include "core/bar_touch.h"
+
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -83,6 +85,7 @@ class FrontendHost {
   virtual void open_orders_panel(const ui::Rect& /*button*/) {}
   // Returns the width the wide-screen layouts draw at (480 rows; not in
   // the original): the window's, 640 by default.
+  virtual std::optional<BarTouchMetrics> command_bar_metrics(int) { return std::nullopt; }
   virtual int screen_width() { return kScreenWidth; }
   // Sets what fills a wide screen beside the 640-wide frames presented
   // from now on (not in the original); nothing by default.

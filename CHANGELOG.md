@@ -1,8 +1,11 @@
 # Changelog
 
-Mobile 0.9.0 records the validated touch baseline. Navigation Panel V1 is
-planned for the 1.0.0 release candidates. Its changes will be recorded after
-implementation and review.
+## Mobile [Unreleased]
+
+- Bottom Bar Touch V1 (UX-012), pending integration and Galaxy S23 validation.
+  Android Extended positions the original clock and buttons within side
+  margins, and extends individual button tap targets where they fit above the
+  bar. The plotter and station controls keep priority in their input areas.
 
 ## Mobile [0.9.0]
 

@@ -122,6 +122,7 @@ struct Event {
   bool from_touch = false;  // SDL's emulated mouse, distinct from a physical mouse.
   bool touchpad = false;
   bool cancelled = false;
+  std::uint64_t bar_target = 0;  // A validated Android command bar tap.
 
   bool is_key() const { return (flags & kEventKey) != 0; }
 };

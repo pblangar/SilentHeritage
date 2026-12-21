@@ -25,7 +25,7 @@
 
 - Base revisada de `main`: `53562bb`, que incorpora la gestión de releases y la gobernanza de las PR [#3](https://github.com/pblangar/SilentHeritage/pull/3) y [#4](https://github.com/pblangar/SilentHeritage/pull/4).
 - UX-001 a UX-005 se validaron en Galaxy S23 y se integraron mediante la [PR #2](https://github.com/pblangar/SilentHeritage/pull/2). El commit de integración es `58dd7c8`. La [APK experimental de main](https://github.com/pblangar/SilentHeritage/actions/runs/50481111224) se compiló desde ese commit.
-- El [roadmap](../ROADMAP.md) identifica `v0.9.0` como base táctil. Navigation Panel V1 está previsto para `v1.0.0-rc.1` y candidatas posteriores, antes de la primera estable `v1.0.0`. Esta planificación no representa tags o publicaciones existentes. El procedimiento está en [RELEASING.md](../RELEASING.md).
+- El [roadmap](../ROADMAP.md) identifica `v0.9.0` como base táctil. Bottom Bar Touch V1 está previsto para `v1.0.0-rc.1` y candidatas posteriores, antes de la primera estable `v1.0.0`. Esta planificación no representa tags o publicaciones existentes. El procedimiento está en [RELEASING.md](../RELEASING.md).
 
 ## 2. Vista general del backlog
 
@@ -39,8 +39,9 @@
 | UX-006 | UX | Afinar mando táctil de rumbo, timón, profundidad y telégrafo | P2 | Idea / revisión sobre controles precisos existentes | Por decidir |
 | UX-007 | UX | Lupa de precisión para anotaciones y waypoints del mapa | P2 | Idea | Por decidir |
 | UX-008 | UX | Acceso ergonómico a compresión temporal | P2 | Idea | Por decidir |
-| UX-010 | UX | Navigation Panel V1 con cinco botones, inactivo durante el uso del plóter | P1 | Definido, pendiente de autorización de desarrollo | v1.0.0-rc.1, planificado |
-| UX-011 | UX | Evaluar integración de botones flotantes secundarios en menú lateral y paneles contextuales | P2 | Idea / subordinada a UX-010 | Por decidir |
+| UX-010 | UX | Navigation Panel V1 | P1 | Descartado por decisión de producto | — |
+| UX-011 | UX | Evaluar integración de botones flotantes secundarios en menú lateral y paneles contextuales | P2 | En pausa tras el descarte de UX-010 | Por decidir |
+| UX-012 | UX | Bottom Bar Touch V1 para Android Extended | P1 | En desarrollo, pendiente de validación en S23 | v1.0.0-rc.1, provisional |
 | UX-009 | UX | Estación de escucha / hidrófonos con rumbos acústicos y registros de contacto | P1 | Idea técnica; requiere prototipo y revisión UX | Por decidir |
 | AUD-001 | AUD | Música ambiental naval: referencia BSO *La caza del Octubre Rojo* | P2 | Idea / revisar derechos y arquitectura de audio | Por decidir |
 | VIS-001 | VIS | Estados de mar 0/1/2 visualmente reconocibles | P1 | Por investigar / prototipo | Por decidir |
@@ -123,12 +124,15 @@
 - **Exclusión:** mientras estén activas las herramientas del plóter, el panel y su activador quedan fuera de la interacción. No interceptan selección, trazo, CLICK, zoom ni desplazamiento.
 - **Diseño:** reutilizar la navegación y los identificadores de estación existentes. Los destinos y su orden se documentarán en la propuesta técnica con la especificación aprobada.
 - **Aceptación:** verificar los cinco botones, cierre, cambio de estación, resolución y rotación, y ausencia de regresiones en el plóter, Classic, ratón y guardados. Validar en Galaxy S23.
-- **Estado:** último hito previo a `v1.0.0`. Previsto para `v1.0.0-rc.1`. Implementación pendiente de autorización.
+- **Estado:** Descartado. Se conserva la navegación original para mantener la inmersión y se prioriza mejorar su ergonomía táctil (UX-012). La [PR #5](https://github.com/pblangar/SilentHeritage/pull/5) se cerró sin integrar.
 
 #### UX-011 — Consolidación opcional de controles flotantes
 - **Idea:** evaluar qué botones flotantes añadidos por Extended pueden integrarse en el menú desplegable para mejorar limpieza visual. Separar navegación de herramientas táctiles; no ocultar controles imprescindibles durante trazado.
-- **Condición:** probar primero UX-010 y conservar funcionalidad actual hasta validar alternativa; no retirar ni mover controles del plóter activo.
-- **Prioridad/estado/release:** P2 · Idea dependiente de UX-010 · Sin asignar.
+- **Prioridad/estado/release:** P2 · En pausa tras el descarte de UX-010 · Sin asignar.
+
+#### UX-012 — Bottom Bar Touch V1
+- **Objetivo:** ajustar los márgenes del reloj y de los botones inferiores en Android Extended y ampliar sus zonas táctiles donde la estación permita hacerlo.
+- **Aceptación:** conservar la posición y los gráficos de la barra, mantener la prioridad del plóter y de los instrumentos, y validar la comodidad en Galaxy S23 horizontal. [Cálculo y checklist](mobile-bottom-bar-touch.md).
 
 ### Música y ambientación sonora
 
@@ -364,7 +368,7 @@
 ## 4. Dependencias y orden sugerido de exploración (no releases)
 
 1. **Conservar la base táctil integrada** con las regresiones de UX-001 a UX-005.
-2. **Navigation Panel V1** (UX-010) es el siguiente hito del roadmap. UX-011 queda como exploración posterior.
+2. **Bottom Bar Touch V1** (UX-012) sustituye a Navigation Panel V1 (UX-010) como siguiente hito. UX-011 queda en pausa.
 3. **Prototipo visual comparativo del mar**: VIS-001 + investigar VIS-003; luego VIS-002/VIS-004 si aportan valor.
 4. **Progresión de carrera de bajo riesgo**: CAR-001 (historial) → CAR-002/CAR-003 (desafíos y colección) → CAR-005 (alto mando).
 5. **Progresión profunda**: CAR-006/CAR-007 (tripulación), CAR-008/CAR-009 (operaciones/guerra), evaluar SIM-001 más adelante.
@@ -392,13 +396,15 @@
 | 2026-12-18 | Auditar doctrina histórica (SIM-007) y simplificación de incertidumbre tras pérdida de contacto antes de modificar IA; evaluar plausibilidad, no solo agresividad. |
 | 2026-12-18 | Carrera: estudiar misiones más variadas y órdenes dinámicas (CAR-011), inteligencia incompleta, decisiones de riesgo y evaluación más allá de tonelaje, sin convertir cada patrulla en cadena de eventos. |
 
+| 2026-12-21 | Descartar UX-010 y cerrar la PR #5 sin integrar. Mejorar la barra inferior original (UX-012) para conservar la inmersión. Mantener la rama como referencia. |
+
 ## 6. Registro de builds y versiones
 
 | Versión o build | Rama o commit | Alcance | Evidencia | Estado |
 |---|---|---|---|---|
 | V0.1a.3 experimental | `main` / `58dd7c8` | UX-001 a UX-005 | [APK Android de main](https://github.com/pblangar/SilentHeritage/actions/runs/50481111224) y [PR #2](https://github.com/pblangar/SilentHeritage/pull/2) | Cambios integrados tras validación en S23. |
 | v0.9.0 | Base táctil de `main` | UX-001 a UX-005 | [Changelog](../CHANGELOG.md#mobile-090) | Base documentada. Tag y publicación pendientes de autorización. |
-| v1.0.0-rc.1 y siguientes | Commit aprobado de `main`, por determinar | Navigation Panel V1 | [Roadmap](../ROADMAP.md) | Candidatas previstas, pendientes de implementación y validación. |
+| v1.0.0-rc.1 y siguientes | Commit aprobado de `main`, por determinar | Bottom Bar Touch V1 (UX-012) | [Roadmap](../ROADMAP.md) | Candidatas previstas, pendientes de implementación y validación. |
 | v1.0.0 | Commit de la candidata aceptada, por determinar | Primera estable | [Procedimiento](../RELEASING.md#approval-and-release-procedure) | Pendiente de validación en S23 y autorización de publicación. |
 | v1.1.0 y siguientes | Por determinar | Mejora visual y funcional | [Roadmap](../ROADMAP.md) | Plan provisional. |
 

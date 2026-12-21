@@ -94,7 +94,9 @@ void MissionLoop::pump_events() {
       if (!open_->capturing()) {
         hooks_.command_bar.event(*event);
       }
-      open_->event(*event);
+      if (event->bar_target == 0) {
+        open_->event(*event);
+      }
     }
     hooks_.command_bar.process();
     open_->process();

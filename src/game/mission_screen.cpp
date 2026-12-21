@@ -85,7 +85,9 @@ MissionScreen::Layout MissionScreen::layout_for(const Station& station) const {
   const int window = window_width();
   const int width = station.wide_layout() ? window : kScreenWidth;
   // The command bar across a wide window over a 640-wide station.
-  return {.width = width, .bar_offset = width == kScreenWidth ? (window - kScreenWidth) / 2 : 0};
+  return {.width = width,
+          .bar_offset = width == kScreenWidth ? (window - kScreenWidth) / 2 : 0,
+          .bar_touch = setup_.bar_touch ? setup_.bar_touch(window) : std::nullopt};
 }
 
 void MissionScreen::fit_screen(const Station& next) {
@@ -94,6 +96,7 @@ void MissionScreen::fit_screen(const Station& next) {
   const int window = window_width();
   setup_.gui.set_screen_width(width);
   ui_.bar_offset = layout.bar_offset;
+  ui_.bar_touch = layout.bar_touch;
   if (ui_.bar_offset > 0) {
     ui_.bar_strip = Image8(window, kScreenHeight - kCommandBarTop, 0);
     setup_.gui.mouse().set_band(ClipRect{-ui_.bar_offset, kCommandBarTop, window - ui_.bar_offset - 1, kScreenHeight - 1});
@@ -156,7 +159,7 @@ bool MissionScreen::frame(std::int32_t timer_ticks) {
     }
     mission_->set_paused(ui_.pause > 0);
     if (const Station* open = loop_.open_station();
-        open != nullptr && layout_for(*open) != Layout{gui.screen().width(), ui_.bar_offset}) {
+        open != nullptr && layout_for(*open) != Layout{gui.screen().width(), ui_.bar_offset, ui_.bar_touch}) {
       // The window changed its aspect, or the wide screen was turned on or
       // off: laid out again.
       stations_.request_reopen();
