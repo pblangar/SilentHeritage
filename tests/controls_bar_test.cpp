@@ -558,11 +558,11 @@ TEST_CASE("mobile bottom bar: SDL consumes one touch and emits only a valid tap"
     e.type = SDL_EVENT_WINDOW_FOCUS_LOST;
     e.window.windowID = window;
     REQUIRE(SDL_PushEvent(&e));
+    emulated(SDL_EVENT_MOUSE_BUTTON_UP, x, y);
+    finger(SDL_EVENT_FINGER_UP, x, y);
     const auto focus = display.poll();
     REQUIRE(focus);
     CHECK(focus->type == EventType::kFocusLost);
-    emulated(SDL_EVENT_MOUSE_BUTTON_UP, x, y);
-    finger(SDL_EVENT_FINGER_UP, x, y);
   }
   SECTION("a two-finger gesture cannot commit as a single tap") {
     finger(SDL_EVENT_FINGER_DOWN, x - 5, y, 2);

@@ -1379,6 +1379,7 @@ TEST_CASE("Direct tool taps keep the relative cursor and reject drags and pinche
 TEST_CASE("The mobile bottom bar yields to plotter captures and keeps CONN reachable", "[bottom-bar][precision]") {
   SH_REQUIRE_INSTALL(install);
   ControlRig rig(install, "SCEN/HIST01.SCN", {}, 640, BarTouchMetrics{16, 16, 62, 10});
+  rig.screen->ui_state().features.command_bar = CommandBarStyle::kBarOrdersTime;
   ChartStation& chart = open_touch_chart(rig);
   ui::Mouse& mouse = rig.gui.mouse();
   const int conn_x = kBarConn[0] - 16;
