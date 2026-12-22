@@ -70,6 +70,7 @@
 | SIM-003 | SIM | Respuestas de mercantes y convoyes más creíbles y variadas | P2 | Investigación | Por decidir |
 | SIM-004 | SIM | Decisiones de ataque con cargas y abandono de persecución | P1 | Investigación / balance | Por decidir |
 | SIM-005 | SIM | Coordinación acotada de escoltas, convoyes y aviones | P2 | Exploratorio / investigar comunicaciones | Por decidir |
+| SIM-008 | SIM/VIS | Vista retro del submarino en sección y tripulación autónoma; intervención del comandante ante incidencias | P1 | Idea / auditoría técnica pendiente | Posterior a v1.0.0 |
 | SIM-007 | SIM | Auditoría histórica de doctrina naval japonesa y estadounidense frente al comportamiento actual | P1 | Por investigar | Por decidir |
 | SIM-006 | SIM | Variación de comportamiento enemigo por calidad, equipo y periodo | P2 | Investigación histórica y técnica | Por decidir |
 | AND-001 | AND | Guardado, carga y reanudación robustos en Android | P1 | Idea / auditoría | Por decidir |
@@ -424,3 +425,15 @@
 - Tras cada sesión: añadir ideas y decisiones; no cambiar `Estado` a «Integrado» sin confirmar commit en `main`.
 - Al abrir una rama o tarea Codex: vincular IDs de backlog, commit y pruebas. Al cerrar: actualizar criterios, estado y lecciones aprendidas.
 - Asignar IDs a releases **solo al planificarlas**, no al capturar ideas.
+
+### Vista del submarino y tripulación autónoma
+
+#### SIM-008 — Submarine Cutaway & Autonomous Crew
+- **Concepto:** nueva vista panorámica lateral del submarino en sección, con compartimentos, equipos y marineros representados mediante pixel art retro coherente con Silent Hunter. UBOAT es una referencia de interacción, no una fuente de recursos.
+- **Decisión de diseño:** la tripulación trabaja de forma autónoma. El jugador es el comandante y solo interviene para priorizar tareas, dar órdenes excepcionales o gestionar emergencias; evitar microgestión continua de marineros.
+- **Fase 1:** auditar la simulación existente y construir una vista táctil informativa del submarino y sus compartimentos, conectada al estado real del motor.
+- **Fase 2:** mostrar roles, turnos y estado de tripulantes, incorporando autonomía y decisiones de mando solo tras verificar qué datos y reglas existen.
+- **Fase 3:** representar daños localizados, inundaciones, incendios y reparaciones únicamente si están soportados por la simulación o se diseñan y prueban explícitamente.
+- **Restricciones:** no duplicar simulación, no copiar arte de UBOAT, preservar guardados, rendimiento Android y estética original; implementación incremental, reversible y probada en S23 mediante GitHub Actions.
+- **Aceptación inicial:** prototipo legible y táctil en Galaxy S23; información fiel al estado de simulación; autonomía por defecto; diseño técnico y riesgos documentados antes de programar.
+- **Prioridad/estado/release:** P1 · Idea / por investigar · Posterior a v1.0.0, sin versión comprometida.
