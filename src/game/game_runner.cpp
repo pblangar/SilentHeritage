@@ -240,7 +240,8 @@ std::int32_t GameRunner::play(const MissionRequest& request, std::unique_ptr<Mis
                                           ? load_features(services_.saves, services_.features)
                                           : services_.features,
                           .extended_config = services_.extended_config,
-                          .screen_width = [this] { return host_.screen_width(); }},
+                          .screen_width = [this] { return host_.screen_width(); },
+                          .bar_touch = [this](int width) { return host_.command_bar_metrics(width); }},
                          std::move(mission), services_.saves);
   MissionScreen& screen = session.screen();
   if (host_.has_orders_panel()) {

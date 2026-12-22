@@ -7,6 +7,8 @@
 // (1MC, game options, detail level, time compression, quit, end mission).
 #pragma once
 
+#include "core/bar_touch.h"
+
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -147,6 +149,12 @@ class ControlBar : public CommandBar {
   // `control_bar_open` (0x48d02): builds the bar for `config` and draws it.
   void open(const BarConfig& config);
   // The actual rightmost station button, including the expanded touch hotspot.
+  struct MobileTap {
+    BarTouchTarget target;
+    ui::Event event;
+  };
+  std::optional<MobileTap> mobile_tap(int x, int y);
+  int plotter_exit_above() const;
   const ui::Control* first_station_button() const { return first_station_button_; }
   void toggle_silent_running();
   // CommandBar: the main loop's calls.
@@ -289,6 +297,11 @@ class ControlBar : public CommandBar {
   std::int32_t button_slots_ = 0;    // 0x11dfec: buttons plus the compression button
   std::int32_t shown_compression_ = 1;  // 0x11dfe4
   ui::Control* first_station_button_ = nullptr;
+  std::vector<SpriteButton*> buttons_;
+  std::uint64_t build_id_ = 0;
+  int clock_inset_ = 0;
+  int message_left_ = 0;
+  int message_right_ = -1;
   SpriteButton* compression_button_ = nullptr;
   ui::TextField* clock_field_ = nullptr;
   std::int32_t message_state_ = 0;  // 0x11e024

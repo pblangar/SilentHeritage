@@ -120,7 +120,7 @@ Android Extended workflow for its single APK build.
 
 ## Versions
 
-The validated touch baseline is `v0.9.0`. Navigation Panel V1 is the final
+The validated touch baseline is `v0.9.0`. Bottom Bar Touch V1 is the final
 feature milestone before `v1.0.0` and enters testing in `v1.0.0-rc.1` and
 later candidates. Promote the accepted candidate after validation on the
 Galaxy S23. New visual and functional changes belong in `v1.1.0` and later.
@@ -271,7 +271,7 @@ validation. Official candidates use the persistent Android signing key.
 2. **Plan device checks.** For the v0.9.0 baseline check the chart tools,
    waypoint placement, CLICK near the pinch area, clean exit, the telegraph
    in both lighting modes, and save/load and resume on the Galaxy S23. For
-   the v1.0.0 candidates, also exercise Navigation Panel V1 and its
+   the v1.0.0 candidates, also exercise Bottom Bar Touch V1 and its
    interaction with those controls.
 3. **Tag the baseline or a candidate.** Once authorized, the current touch
    baseline uses `v0.9.0` and the same signed draft workflow for internal

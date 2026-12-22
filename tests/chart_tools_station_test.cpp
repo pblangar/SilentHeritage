@@ -1376,6 +1376,26 @@ TEST_CASE("Direct tool taps keep the relative cursor and reject drags and pinche
   CHECK_FALSE(mouse.touchpad_active());
 }
 
+TEST_CASE("The mobile bottom bar yields to plotter captures and keeps CONN reachable", "[bottom-bar][precision]") {
+  SH_REQUIRE_INSTALL(install);
+  ControlRig rig(install, "SCEN/HIST01.SCN", {}, 640, BarTouchMetrics{16, 16, 62, 10});
+  rig.screen->ui_state().features.command_bar = CommandBarStyle::kBarOrdersTime;
+  ChartStation& chart = open_touch_chart(rig);
+  ui::Mouse& mouse = rig.gui.mouse();
+  const int conn_x = kBarConn[0] - 16;
+  REQUIRE(mouse.touchpad_active());
+  CHECK_FALSE(rig.screen->bar().mobile_tap(conn_x, kBarConn[1]));
+  chart.select_tool(ChartTool::kMark);
+  mouse.touch(1, 150, 445);
+  rig.frames(2);
+  tap_button(rig, {conn_x, kCommandBarTop - 4});
+  mouse.lift(1);
+  rig.frames(6);
+  CHECK(rig.screen->stations().current() == StationId::kConn);
+  CHECK(chart.annotations().empty());
+  CHECK_FALSE(mouse.touchpad_active());
+}
+
 TEST_CASE("Direct plot exits cancel a held press and restore absolute touch", "[precision][mobile3]") {
   SH_REQUIRE_INSTALL(install);
   ControlRig rig(install);

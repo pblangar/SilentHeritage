@@ -332,6 +332,9 @@ class ControlBar::SpriteButton : public ui::Control {
   SpriteButton(ControlBar& bar, int x0, int y0, int x1, int y1, BarButton button, Extras extras = {})
       : bar_(bar), x0_(x0), y0_(y0), x1_(x1), y1_(y1), button_(std::move(button)), extras_(std::move(extras)) {}
 
+  bool covers(int x) const { return x >= x0_ && x < x0_ + kButtonWidth; }
+  int touch_part(int x) const { return static_cast<int>(extras_.split ? split_part(x - x0_) : Part::kMiddle); }
+
   bool handle(ui::Dialog& dialog, ui::Msg msg, int, const ui::Event& event) override {
     bool down = false;
     switch (msg) {
@@ -355,7 +358,11 @@ class ControlBar::SpriteButton : public ui::Control {
     return true;
   }
 
-  int activate(ui::Dialog&, int, const ui::Event&) override {
+  int activate(ui::Dialog& dialog, int, const ui::Event& event) override {
+    if (event.bar_target != 0) {
+      bar_.env_.sound.play_sfx(kSfxClick, 0x1e);
+      part_ = static_cast<Part>(touch_part(event.x - dialog.x()));
+    }
     if (extras_.split && part_ != Part::kMiddle) {
       bar_.run(part_ == Part::kMinus ? HA::kCompressionDown : HA::kCompressionUp);
       dirty = true;
@@ -509,6 +516,17 @@ void ControlBar::build(const BarConfig& config) {
   // from the window's left edge (not in the original).
   const int offset = env_.ui.bar_offset;
   const int bar_width = offset > 0 ? env_.ui.bar_strip.width() : env_.gui.screen().width();
+  ++build_id_;
+  buttons_.clear();
+  const auto& touch = env_.ui.bar_touch;
+  const int clock_width = config.clock ? std::max(5 + 0x45, 2 + env_.assets.global.frame(kClockBoxFrame).width()) : 0;
+  // Keep the original clock and button widths even if a reported inset is
+  // larger than the space available for it.
+  const int free = std::max(0, bar_width - button_slots_ * kButtonStep - clock_width - 4);
+  clock_inset_ = touch ? std::min(touch->left, free) : 0;
+  const int right_inset = touch ? std::min(touch->right, free - clock_inset_) : 0;
+  message_left_ = touch ? clock_inset_ + clock_width + (config.clock ? 2 : 0) : 0;
+  message_right_ = bar_width - right_inset - button_slots_ * kButtonStep - 2;
   dialog_ = std::make_unique<ui::Dialog>(env_.gui, -offset, kBarY, bar_width, kBarHeight,
                                          ui::kDialogCancel | ui::kDialogNoNavigation,
                                          offset > 0 ? &env_.ui.bar_strip : &env_.gui.screen());
@@ -546,7 +564,7 @@ void ControlBar::build(const BarConfig& config) {
   if (config.clock) {
     // control_bar_add_clock: text field 0x11f4bc.
     auto& clock = dialog_->emplace<ui::TextField>(
-        4, 4, 0x45, 0x12,
+        4 + clock_inset_, 4, 0x45, 0x12,
         [this] {
           // format_clock_hms (0x4b762)
           const GameClock& c = env_.mission.sim().clock();
@@ -566,7 +584,9 @@ void ControlBar::build(const BarConfig& config) {
       open_crew_log();
       return 0;
     };
-    dialog_->emplace<ui::Area>(0, 0, bar_width - button_slots_ * kButtonStep - 2, kBarHeight - 1, nullptr, open_log);
+    if (message_left_ <= message_right_) {
+      dialog_->emplace<ui::Area>(message_left_, 0, message_right_, kBarHeight - 1, nullptr, open_log);
+    }
     if (config.hotkeys) {
       dialog_->emplace<ui::Area>(-1, -1, -1, -1, nullptr, open_log, kCrewLogKey);
     }
@@ -574,36 +594,44 @@ void ControlBar::build(const BarConfig& config) {
   // The extended bar (not in the original): the buttons take presses a
   // little above the bar, ORDERS sits left of the station buttons.
   const Features& f = env_.ui.features;
-  const int above = f.orders_in_bar() ? kTouchAbove : 0;
-  int x = bar_width - kButtonWidth;
+  // Android resolves expanded touch targets before mouse events reach the
+  // dialogs. The plotter resolves its existing absolute exit separately.
+  const int above = f.orders_in_bar() && !touch ? kTouchAbove : 0;
+  const int hotspot_width = kButtonWidth - (touch ? 1 : 0);
+  int x = bar_width - right_inset - kButtonWidth;
   first_station_button_ = nullptr;
   for (const BarButton& b : config.buttons) {
-    auto& button = dialog_->emplace<SpriteButton>(*this, x, 0, x + kButtonWidth, 0x13, b,
+    auto& button = dialog_->emplace<SpriteButton>(*this, x, 0, x + hotspot_width, 0x13, b,
                                                   SpriteButton::Extras{.above = above, .split = false, .label = {}});
+    buttons_.push_back(&button);
     if (!first_station_button_) {
       first_station_button_ = &button;
     }
     x -= kButtonStep;
   }
   if (orders_shown()) {
-    dialog_->emplace<SpriteButton>(
-        *this, x, 0, x + kButtonWidth, 0x13,
+    auto& button = dialog_->emplace<SpriteButton>(
+        *this, x, 0, x + hotspot_width, 0x13,
         BarButton{kCompressionFrame, kCompressionPressedFrame,
                   [this, x] {
                     const int x0 = dialog_->x() + x;
                     on_orders({x0, kBarY, x0 + kButtonWidth - 1, kBarY + kBarHeight - 1});
                   }},
         SpriteButton::Extras{.above = above, .split = false, .label = std::string(kOrdersLabel)});
+    buttons_.push_back(&button);
     x -= kButtonStep;
   }
   if (config.time_compression) {
     // control_bar_add_time_compression (0x49128)
     compression_button_ = &dialog_->emplace<SpriteButton>(
-        *this, x, 0, x + kButtonWidth, 0x13,
+        *this, x, 0, x + hotspot_width, 0x13,
         BarButton{kCompressionFrame, kCompressionPressedFrame, [this] { menu_time_compression(); }},
         SpriteButton::Extras{.above = above, .split = f.bar_time_buttons(), .label = {}});
   } else {
     compression_button_ = nullptr;
+  }
+  if (compression_button_) {
+    buttons_.push_back(compression_button_);
   }
 }
 
@@ -613,7 +641,7 @@ void ControlBar::redraw() {
   ui::gui_fill_rect(gfx, 0, 0, gfx.x1 - gfx.x0 + 1, gfx.y1 - gfx.y0 + 1, 0);
   dialog_->add_dirty({0, 0, gfx.x1 - gfx.x0, gfx.y1 - gfx.y0});
   if (config_.clock) {
-    draw_sprite_clipped(gfx, env_.assets.global.frame(kClockBoxFrame), 2, 2);
+    draw_sprite_clipped(gfx, env_.assets.global.frame(kClockBoxFrame), 2 + clock_inset_, 2);
   }
   dialog_->invalidate();
 }
@@ -628,7 +656,61 @@ void ControlBar::close() {
   open_ = false;
 }
 
+int ControlBar::plotter_exit_above() const {
+  return env_.ui.bar_touch && env_.ui.features.orders_in_bar() ? kTouchAbove : 0;
+}
+
+std::optional<ControlBar::MobileTap> ControlBar::mobile_tap(int x, int y) {
+  const auto& touch = env_.ui.bar_touch;
+  const StationId current = env_.stations.current();
+  const Station* station = env_.stations.get(current);
+  if (!open_ || !touch || env_.modals.modal_active() || env_.stations.reopen_requested() ||
+      env_.gui.mouse().touchpad_active() || (station && station->capturing())) {
+    return std::nullopt;
+  }
+
+  const bool above = y < kBarY;
+  const int top = std::clamp(kBarY + kBarHeight - touch->height, 0, kBarY);
+  if (y >= kBarY + kBarHeight || y < top) {
+    return std::nullopt;
+  }
+  if (above && x >= 0 && x < env_.gui.screen().width() &&
+      (current == StationId::kChart || (station && station->shows_world()))) {
+    return std::nullopt;  // The chart and outside views take drags in their pictures.
+  }
+
+  const auto& hotspots = env_.gui.hotspots();
+  for (int i = 0; i < static_cast<int>(hotspots.size()); ++i) {
+    const auto& h = hotspots[i];
+    if (h.owner != dialog_.get() && h.enabled() && x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1) {
+      return std::nullopt;
+    }
+  }
+  const int bar_x = x - dialog_->x();
+  for (std::size_t i = 0; i < buttons_.size(); ++i) {
+    const SpriteButton* button = buttons_[i];
+    if (!button->covers(bar_x) || button->is_disabled(0)) {
+      continue;
+    }
+    const int hotspot = hotspots.find(button, 0, true);
+    if (hotspot >= 0) {
+      const auto id = (build_id_ << 16) | (i * 3 + button->touch_part(bar_x));
+      return MobileTap{.target = {id, touch->slop},
+                       .event = {.flags = ui::kEventKey, .key = ui::kKeyActivate, .x = x, .y = y,
+                                 .hotspot = hotspot, .dialog = dialog_.get(), .bar_target = id}};
+    }
+  }
+  return std::nullopt;
+}
+
 void ControlBar::event(const ui::Event& event) {
+  if (event.bar_target != 0) {
+    const auto tap = mobile_tap(event.x, event.y);
+    if (tap && tap->target.id == event.bar_target) {
+      dialog_->handle_event(tap->event);
+    }
+    return;
+  }
   // control_bar_handle_event (0x48d9f)
   if (message_state_ != 0 && message_skip_ != 0) {
     --message_skip_;
@@ -670,10 +752,10 @@ void ControlBar::update() {
   if (compression_button_ != nullptr && mission_clock_effective() != shown_compression_) {
     compression_button_->dirty = true;
   }
+  if (clock_field_ != nullptr && (message_state_ == 0 || env_.ui.bar_touch)) {
+    clock_field_->dirty = true;
+  }
   if (message_state_ == 0) {
-    if (clock_field_ != nullptr) {
-      clock_field_->dirty = true;
-    }
     return;
   }
   draw_message();
@@ -694,7 +776,11 @@ void ControlBar::draw_message() {
   }
   message_drawn_ = true;
   Viewport vp = dialog_->gfx();
-  const int w = vp.x1 - vp.x0 + 1 - button_slots_ * kButtonStep - 1;
+  const int w = message_right_ - message_left_ + 1;
+  if (w <= 0) {
+    return;
+  }
+  vp.x0 += message_left_;
   vp.x1 = vp.x0 + w - 1;
   ui::fill_rect(vp, 0, 0, vp.x1 - vp.x0, vp.y1 - vp.y0, 0);
   ui::gui_focus_rect(vp, 0, 1, w, vp.y1 - vp.y0, 0xe, false);

@@ -37,14 +37,18 @@ struct ControlRig {
   std::unique_ptr<MissionScreen> screen;
 
   // Loads `scenario` (e.g. "SCEN/HIST01.SCN") with `setup` into a screen.
-  explicit ControlRig(const Install& game, std::string_view scenario = "SCEN/HIST01.SCN", MissionSetup setup = {})
+  explicit ControlRig(const Install& game, std::string_view scenario = "SCEN/HIST01.SCN", MissionSetup setup = {},
+                      int width = kScreenWidth, std::optional<BarTouchMetrics> touch = {})
       : install(game),
         paths(ShPaths::load(game)),
         exe(ExeImage::load(game)),
         tables(GameTables::load(game)),
         resources(ui::GuiResources::load(game)) {
     screen = std::make_unique<MissionScreen>(
-        MissionScreenSetup{install, paths, exe, tables, gui, nullptr, options, detail, false},
+        MissionScreenSetup{.install = install, .paths = paths, .exe = exe, .tables = tables,
+                           .gui = gui, .options = options, .detail = detail,
+                           .screen_width = [width] { return width; },
+                           .bar_touch = [touch](int) { return touch; }},
         Mission::load(install, tables, scenario, std::move(setup)));
   }
 

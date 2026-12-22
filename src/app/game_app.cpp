@@ -366,6 +366,14 @@ class GameApp final : public FrontendHost, public EditorRunner {
     // A touch presses only where this GUI takes the pointer: beside a
     // 640-wide station, the command bar's band but not the side fill.
     display_.set_touch_reach([&mouse](int x, int y) { return mouse.reaches(x, y); });
+#ifdef SDL_PLATFORM_ANDROID
+    if (options_.extended_config && !headless_) {
+      display_.set_bar_touch_target([this, &gui](int x, int y) -> std::optional<BarTouchTarget> {
+        const auto tap = mobile_bar_tap(gui, x, y);
+        return tap ? std::optional{tap->target} : std::nullopt;
+      });
+    }
+#endif
     const auto sync_touchpad = [&] {
       const ClipRect r = mouse.click_area();
       const ScreenRect area{r.left, r.top, r.right - r.left + 1, r.bottom - r.top + 1};
@@ -395,6 +403,17 @@ class GameApp final : public FrontendHost, public EditorRunner {
     if (!headless_) {
       keep_sound_output();
     }
+  }
+
+  std::optional<BarTouchMetrics> command_bar_metrics(int width) override {
+#ifdef SDL_PLATFORM_ANDROID
+    if (options_.extended_config && !headless_) {
+      return display_.command_bar_metrics(width);
+    }
+#else
+    (void)width;
+#endif
+    return std::nullopt;
   }
 
   int screen_width() override { return display_.screen_width(); }
@@ -514,6 +533,18 @@ class GameApp final : public FrontendHost, public EditorRunner {
 
   // Feeds one input event to the GUI the way the INT 9 / INT 33h handlers
   // feed the original's event queue.
+  std::optional<ControlBar::MobileTap> mobile_bar_tap(ui::Gui& gui, int x, int y) {
+    MissionSession* session = runner_.mission_in_play() ? runner_.session() : nullptr;
+    if (session == nullptr || buttons_ != 0) {
+      return std::nullopt;
+    }
+    MissionScreen& screen = session->screen();
+    if (!screen.in_play() || &screen.env().gui != &gui) {
+      return std::nullopt;
+    }
+    return screen.bar().mobile_tap(x, y);
+  }
+
   void feed(ui::Gui& gui, const InputEvent& e) {
     if ((e.type == EventType::kFocusLost || (e.type == EventType::kFingerUp && e.cancelled)) &&
         !gui.mouse().touchpad_active() && options_.features.precise_dials &&
@@ -582,6 +613,11 @@ class GameApp final : public FrontendHost, public EditorRunner {
         break;
       case EventType::kFingerUp:
         gui.mouse().lift(e.finger, e.cancelled, std::array{e.x, e.y});
+        break;
+      case EventType::kBarTap:
+        if (const auto tap = mobile_bar_tap(gui, e.x, e.y); tap && tap->target.id == e.bar_target) {
+          gui.events().post(tap->event);
+        }
         break;
       case EventType::kMouseWheel:
         // The original had no wheel; the precise dials and the extended

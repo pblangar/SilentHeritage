@@ -67,6 +67,7 @@ struct MissionScreenSetup {
   // Returns the width of the window's screen, which the wide layouts draw
   // at (`Features::wide_screen`); unset: 640.
   std::function<int()> screen_width = {};
+  std::function<std::optional<BarTouchMetrics>(int)> bar_touch = {};
 };
 
 class MissionScreen : private MissionSound,
@@ -160,6 +161,7 @@ class MissionScreen : private MissionSound,
   struct Layout {
     int width = kScreenWidth;
     int bar_offset = 0;
+    std::optional<BarTouchMetrics> bar_touch;
 
     bool operator==(const Layout&) const = default;
   };

@@ -5,6 +5,8 @@
 // to every station.
 #pragma once
 
+#include "core/bar_touch.h"
+
 #include <array>
 #include <cstdint>
 #include <deque>
@@ -192,6 +194,7 @@ struct MissionUiState {
   // and the picture it is drawn in, from the window's left edge and the
   // bar's top row down.
   int bar_offset = 0;
+  std::optional<BarTouchMetrics> bar_touch;
   Image8 bar_strip;
   // The 16 animation tick counters 0x129bc0..0x129bfc, advanced by the
   // 100 Hz game timer while the simulation runs (`game_timer_tick`).
