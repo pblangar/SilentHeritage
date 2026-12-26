@@ -1,6 +1,6 @@
 # Silent Heritage Mobile — Backlog de mejoras
 
-> **Documento vivo** · Última revisión: **20 de diciembre de 2026** · Repositorio de trabajo: [pblangar/SilentHeritage](https://github.com/pblangar/SilentHeritage) · Rama estable: `main`.
+> **Documento vivo** · Última revisión: **26 de diciembre de 2026** · Repositorio de trabajo: [pblangar/SilentHeritage](https://github.com/pblangar/SilentHeritage) · Rama estable: `main`.
 >
 > **Propósito:** registrar ideas, problemas, decisiones y criterios de aceptación. **No** es un plan cerrado de releases. Cada mejora se asignará a una versión cuando se conozca su alcance, dependencia y resultado de pruebas.
 
@@ -50,7 +50,7 @@
 | VIS-004 | VIS | Movimiento de vista asociado a mar, coherente con instrumentos | P2 | Por investigar | Por decidir |
 | VIS-005 | VIS | Periscopio panorámico sin distorsión ni errores angulares | P1 | Idea técnica prioritaria; requiere estudio | Por decidir |
 | VIS-006 | VIS | Mejoras de terreno, barcos, niebla e iluminación | P2 | Idea | Por decidir |
-| VIS-008 | VIS | Cielo: nubes, amaneceres, iluminación y atmósfera | P2 | Por investigar | Por decidir |
+| VIS-008 | VIS | Bridge Atmosphere Pass: cielo, iluminación, horizonte y atmósfera | P2 | Diseño preliminar / validación técnica pendiente | Por decidir |
 | VIS-009 | VIS | Costas y terreno: texturas, sombreado y bruma | P2 | Por investigar | Por decidir |
 | VIS-010 | VIS | Aviones invisibles o poco legibles en vistas exteriores móviles | P1 | Incidencia por diagnosticar | Por decidir |
 | VIS-011 | VIS | Identidad visual del submarino del jugador según clase/modelo | P2 | Limitación confirmada en vistas compartidas; requiere diseño | Por decidir |
@@ -180,13 +180,16 @@
 - Mejorar progresivamente claridad de barcos, tierra, niebla, iluminación y mar conservando el lenguaje gráfico clásico.
 - Investigar los recursos, la profundidad de color y las limitaciones de paleta antes de elegir técnica.
 
-#### VIS-008 — Cielo atmosférico y nubes de mayor calidad
-- **Problema:** cielo panorámico de baja resolución, nubes poco expresivas y transiciones atmosféricas limitadas.
-- **Código:** `src/view/backdrop.cpp` usa panorama `1280 x 65`, duplicado verticalmente; `src/view/world_palette.cpp` aplica luz diurna/nocturna y niebla; `src/view/world_view.cpp` carga la imagen desde `.ENV`.
-- **Propuesta incremental:** evaluar mejor muestreo y resolución, variación visual de nubosidad coherente con weather, gradientes de horizonte/amanecer/atardecer y, solo después, capas de nubes con movimiento lento.
-- **Restricciones:** no distorsionar azimut, referencias angulares, sol, luna u horizonte; no modificar detección, visibilidad física ni clima de simulación. Recursos originales sin redistribución no autorizada; cambios reversibles.
-- **Pruebas:** comparación fija por clima, rumbo y hora (día/noche/amanecer); coste en S23; coherencia con paleta y mar.
-- **Prioridad/estado/release:** P2 · Idea por investigar · Sin asignar.
+#### VIS-008 — Bridge Atmosphere Pass (cielo, iluminación y atmósfera)
+- **Objetivo de experiencia:** que salir al puente aporte atmósfera y una percepción clara de hora, meteorología y mar abierto, manteniendo el pixel art, la composición del puente, los indicadores y la identidad de Silent Hunter.
+- **Diagnóstico y recursos (diciembre de 2026):** `ART/BRIDGE.PCX` es el marco/panel fijo, `ART/BRIDGE.SHP` representa la cubierta/proa; el exterior se renderiza en tiempo de ejecución. Los `DATA/ENV-XX.ENV` contienen los panoramas originales de cielo (1280 × 65), paletas y colores marítimos. Se han inspeccionado muestras ENV-01 a ENV-10 y elaborado una **comparativa artística estática** con ENV-02 (día), ENV-04 (cubierto) y ENV-06 (luz cálida). **No es una prueba en el motor ni demuestra el resultado real de cada ENV.** No añadir los archivos propietarios ni sus imágenes derivadas al repositorio público.
+- **Código relevante:** `src/view/backdrop.cpp` dibuja panorama, sol, luna, estrellas y mar; `src/view/world_palette.cpp` aplica iluminación diurna/nocturna, tintes y niebla; `src/view/world_view.cpp` carga el cielo desde `.ENV`; `src/sim/sky.cpp` calcula sol, luna y niebla; `src/sim/weather.cpp` regula tiempo y estado de mar; `src/game/stations/bridge.cpp` compone la estación. Auditar puntos de integración y el orden del render antes de modificar.
+- **Incremento A — iluminación y profundidad (primero):** prototipo reversible de coherencia cromática entre cielo, mar y cubierta; tratamiento sutil del horizonte/bruma y transiciones de amanecer, día, atardecer y noche. Priorizar parámetros y lógica del render con recursos originales sin sustituir el arte; no alterar la visibilidad efectiva del simulador. Implementar cada efecto de forma aislable y contrastar con modo original.
+- **Incremento B — atmósfera dinámica (después y sujeto a validación de A):** estudiar desplazamiento de nubes muy suave, lluvia pixelada y efectos ambientales discretos. Comprobar antes cómo se representan los cuatro estados meteorológicos; no inventar lluvia/tormenta como estado simulado sin una decisión explícita de diseño. Mantener el trabajo de olas, espuma y dinámica del mar en VIS-001/VIS-002 para evitar duplicidades.
+- **Restricciones:** preservar el tamaño lógico de píxel y paletas retro (sin suavizados/efectos modernos), geometría y ángulos de observación, referencias de sol/luna, horizonte, detección, visibilidad física, IA y física. Compatibilidad con Classic y partidas existentes. Recursos originales de Silent Hunter sujetos a derechos independientes: no distribuirlos en APK pública ni introducirlos en el fork sin autorización.
+- **Criterios de aceptación del incremento A:** (1) comparativas reproducibles antes/después con misma fecha/hora/posición/rumbo, para cielo despejado, cubierto y luz cálida; (2) puestas de sol y noches legibles pero no artificialmente luminosas; (3) ausencia de discontinuidades de color, bandas o cambios bruscos en transiciones; (4) sin cambios de avistamiento o distancias de detección; (5) rendimiento aceptable en Galaxy S23; (6) posibilidad de desactivar las mejoras y recuperar el aspecto original; (7) build Android y pruebas de regresión de puente, periscopio y vistas exteriores.
+- **Entrega y gobernanza:** preparar especificación técnica acotada tras inspección del render; implementar en rama de desarrollo con PR, checks GitHub Actions y APK para validación manual en S23. Release Control decidirá asignación de versión y merge después de aceptación. No modificar `main` durante el diseño.
+- **Prioridad/estado/release:** P2 · Diseño preliminar; pendiente de validación técnica · Sin asignar.
 
 #### VIS-009 — Costas, relieve y texturas terrestres
 - **Problema:** superficies de tierra y siluetas costeras visualmente simples a diferentes distancias.
