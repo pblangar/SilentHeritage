@@ -45,6 +45,10 @@ void Mouse::update(int x, int y, std::uint8_t buttons, std::uint8_t shift, bool 
   if (pad_ && from_touch) {
     return;  // SDL also emulates a mouse with the first finger.
   }
+  if (touchpad_pressed()) {
+    // An external mouse cannot release the button held by CLICK.
+    buttons |= kButtonLeft;
+  }
   update_pointer(x, y, buttons, shift, false, from_touch, cancelled);
 }
 
@@ -124,6 +128,8 @@ void Mouse::start_touchpad(int x, int y, TapTarget target) {
   if (pad_) {
     return;
   }
+  // An absolute touch may still be down as the chart changes modes.
+  buttons_ &= ~kButtonLeft;
   pad_ = Touchpad{};
   tap_target_ = std::move(target);
   touches_.clear();

@@ -3,6 +3,7 @@
 // zoom, the nautical scale and the "CHRT" save section; and, with the
 // switch off, the original chart left as it was.
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
@@ -1285,7 +1286,7 @@ TEST_CASE("The telegraph follows the chart navigation panel between touchpad ses
   rig.screen->env().ui.features.precise_dials = true;
   ChartStation& chart = open_touch_chart(rig);
   ui::Mouse& mouse = rig.gui.mouse();
-  tap_button(rig, on_tools(chart, kNavigationSwitch));
+  pad_click(rig, on_tools(chart, kNavigationSwitch));
   REQUIRE(chart.panel() == ChartPanel::kNavigation);
   REQUIRE_FALSE(mouse.touchpad_active());
   const auto initial = chart.saved_panels().xy;
@@ -1314,7 +1315,7 @@ TEST_CASE("The telegraph follows the chart navigation panel between touchpad ses
   CHECK(chart.annotations().empty());
 }
 
-TEST_CASE("Direct tool taps keep the relative cursor and reject drags and pinches", "[precision][mobile3]") {
+TEST_CASE("Mobile Chart Tools controls use only the relative cursor and CLICK", "[precision][mobile3][drag-lock]") {
   SH_REQUIRE_INSTALL(install);
   ControlRig rig(install);
   ChartStation& chart = open_touch_chart(rig);
@@ -1325,55 +1326,195 @@ TEST_CASE("Direct tool taps keep the relative cursor and reject drags and pinche
   CHECK(area.contains(167, 384));
   CHECK_FALSE(area.contains(168, 384));
   CHECK_FALSE(area.contains(167, 383));
+
   for (std::size_t i = 0; i < kChartToolCount; ++i) {
     const auto tool = static_cast<ChartTool>(i);
     tap_button(rig, on_tools(chart, tool_button(tool)));
-    CHECK(chart.tool() == tool);
+    CHECK(chart.tool() == ChartTool::kPencil);
     CHECK(cursor(mouse) == pos);
   }
-  const auto mark = on_tools(chart, tool_button(ChartTool::kMark));
-  mouse.touch(7, mark[0], mark[1]);
-  mouse.touch(7, mark[0] + 4, mark[1], false);
-  rig.frames(1);
-  CHECK(chart.tool() == ChartTool::kEraser);
-  mouse.lift(7, false, std::array{mark[0] + 4, mark[1]});
-  rig.frames(2);
-  REQUIRE(chart.tool() == ChartTool::kMark);
-  CHECK(cursor(mouse) == pos);
-  const auto pencil = on_tools(chart, tool_button(ChartTool::kPencil));
-  mouse.touch(7, pencil[0], pencil[1]);
-  mouse.touch(7, pencil[0] + 5, pencil[1], false);
-  CHECK(mouse.x() == pos[0] + 5);
-  mouse.touch(7, pencil[0], pencil[1], false);
-  mouse.lift(7);
-  rig.frames(2);
-  CHECK(cursor(mouse) == pos);
-  mouse.touch(7, pencil[0], pencil[1]);
-  mouse.lift(7, true);
-  rig.frames(2);
-  mouse.touch(7, pencil[0], pencil[1]);
-  mouse.lift(7, false, std::array{pencil[0] + 30, pencil[1]});
-  rig.frames(2);
-  mouse.touch(7, pencil[0], pencil[1]);
-  mouse.touch(8, 460, 190);
-  mouse.lift(8);
-  mouse.lift(7);
-  rig.frames(2);
-  tap_button(rig, {450, 180});  // A direct tap over water never places a mark.
-  CHECK(chart.tool() == ChartTool::kMark);
-  CHECK(chart.annotations().empty());
-  CHECK(cursor(mouse) == pos);
-  mouse.touch(8, 160, 445);  // Newly added part of CLICK.
-  mouse.lift(8);
-  rig.frames(3);
-  REQUIRE(chart.annotations().items().size() == 1);
-  CHECK(chart.annotations().items()[0].points.front() == world_at(chart, pos[0], pos[1]));
-  tap_button(rig, on_tools(chart, kUndoButton));
-  CHECK(chart.annotations().empty());
+  const auto red = on_tools(chart, {kPanelX + 0xb + 17 + 6, kPanelY + 0x46 + 6});
+  const auto circle = on_tools(chart, {kPanelX + 0x54 + 17 + 6, kPanelY + 0x46 + 6});
+  const auto zoom_in = on_tools(chart, {kPanelX + 0xc3 + 8, kPanelY + 0x2b + 8});
+  tap_button(rig, red);
+  tap_button(rig, circle);
+  tap_button(rig, zoom_in);
   tap_button(rig, on_tools(chart, kMapControlsSwitch));
+  tap_button(rig, on_tools(chart, kNavigationSwitch));
+  CHECK(chart.zoom_box() == 0);
+  REQUIRE(chart.panel() == ChartPanel::kTools);
+  CHECK(mouse.touchpad_active());
+
+  for (std::size_t i = 0; i < kChartToolCount; ++i) {
+    const auto tool = static_cast<ChartTool>(i);
+    pad_click(rig, on_tools(chart, tool_button(tool)));
+    CHECK(chart.tool() == tool);
+  }
+  pad_click(rig, on_tools(chart, tool_button(ChartTool::kMark)));
+  tap_button(rig, {450, 180});
+  CHECK(chart.annotations().empty());
+  pad_click(rig, {450, 180});
+  REQUIRE(chart.annotations().items().size() == 1);
+  CHECK(chart.annotations().items()[0].ink != ChartInk::kRed);
+  CHECK(chart.annotations().items()[0].symbol != ChartSymbol::kCircle);
+  tap_button(rig, on_tools(chart, kUndoButton));
+  CHECK(chart.annotations().items().size() == 1);
+  pad_click(rig, on_tools(chart, kUndoButton));
+  CHECK(chart.annotations().empty());
+
+  pad_click(rig, red);
+  pad_click(rig, circle);
+  pad_click(rig, {450, 180});
+  REQUIRE(chart.annotations().items().size() == 1);
+  CHECK(chart.annotations().items()[0].ink == ChartInk::kRed);
+  CHECK(chart.annotations().items()[0].symbol == ChartSymbol::kCircle);
+  pad_click(rig, zoom_in);
+  CHECK(chart.zoom_box() > 0);
+  pad_click(rig, {470, 180});
+  CHECK(chart.zoom_box() == 0);
+
+  pad_click(rig, on_tools(chart, kMapControlsSwitch));
   CHECK(chart.panel_position() == std::array{kPanelX, kPanelY});
   CHECK(chart.panel() == ChartPanel::kMap);
   CHECK_FALSE(mouse.touchpad_active());
+  CHECK(mouse.buttons() == 0);
+}
+
+TEST_CASE("Chart Tools only drags from a fresh virtual press on the header", "[precision][drag-lock]") {
+  SH_REQUIRE_INSTALL(install);
+  ControlRig rig(install);
+  ChartStation& chart = open_touch_chart(rig);
+  ui::Mouse& mouse = rig.gui.mouse();
+  const auto pos = chart.panel_position();
+  const std::array header{pos[0] + 30, pos[1] + 10};
+  const auto tool = on_tools(chart, tool_button(ChartTool::kMark));
+  const auto move = static_cast<std::size_t>(ui::CursorId::kMove);
+
+  SECTION("A hold started on a control cannot take over the header") {
+    move_cursor(rig, tool);
+    mouse.touch(4, 80, 400);
+    rig.frames(2);
+    move_cursor(rig, header);
+    rig.frames(2);
+    move_cursor(rig, {header[0] + 50, header[1] - 25});
+    CHECK(chart.panel_position() == pos);
+    CHECK(mouse.cursor_frame() != move);
+    mouse.lift(4);
+    rig.frames(2);
+    CHECK(chart.tool() == ChartTool::kPencil);
+  }
+
+  SECTION("A release followed immediately by another press ends the first drag") {
+    move_cursor(rig, header);
+    mouse.touch(4, 80, 400);
+    rig.frames(2);
+    move_cursor(rig, {header[0] + 40, header[1] - 25});
+    const auto dragged = chart.panel_position();
+    REQUIRE(dragged != pos);
+    mouse.lift(4);
+    // The host polls a whole input batch before the chart advances a frame.
+    mouse.touch(5, 80, 400);
+    rig.frames(1);
+    CHECK(mouse.cursor_frame() != move);
+    mouse.lift(5);
+    rig.frames(3);
+    CHECK(chart.panel_position() == dragged);
+    CHECK(mouse.buttons() == 0);
+  }
+}
+
+TEST_CASE("Chart Tools releases a drag on interruption and can drag again", "[precision][drag-lock]") {
+  SH_REQUIRE_INSTALL(install);
+  ControlRig rig(install);
+  ChartStation& chart = open_touch_chart(rig);
+  ui::Mouse& mouse = rig.gui.mouse();
+  const auto move = static_cast<std::size_t>(ui::CursorId::kMove);
+  const auto start_drag = [&] {
+    const auto pos = chart.panel_position();
+    move_cursor(rig, {pos[0] + 30, pos[1] + 10});
+    mouse.touch(4, 80, 400);
+    rig.frames(2);
+    REQUIRE(mouse.cursor_frame() == move);
+    mouse.touch(5, 400, 200);
+    mouse.touch(5, 420, 190, false);
+    rig.frames(2);
+    REQUIRE(chart.panel_position() == std::array{pos[0] + 20, pos[1] - 10});
+  };
+  start_drag();
+
+  SECTION("The CLICK thumb lifts before the pointer thumb") { mouse.lift(4); }
+  SECTION("The pointer thumb lifts before CLICK") {
+    mouse.lift(5);
+    rig.frames(2);
+    REQUIRE(mouse.touchpad_pressed());
+    REQUIRE(mouse.cursor_frame() == move);
+    mouse.lift(4);
+  }
+  SECTION("Android cancels either finger") {
+    const std::int64_t finger = GENERATE(4, 5);
+    mouse.lift(finger, true);
+  }
+  SECTION("Focus loss uses the same interruption as the platform") { mouse.interrupt_touch(); }
+  SECTION("The station changes panels while CLICK is down") { chart.start_plotting(); }
+  SECTION("Chart Tools closes while CLICK is down") { chart.exit_annotating(); }
+  SECTION("The relative cursor is disabled while CLICK is down") { mouse.stop_touchpad(); }
+
+  rig.frames(3);
+  const auto settled = chart.panel_position();
+  CHECK_FALSE(mouse.touchpad_pressed());
+  CHECK(mouse.buttons() == 0);
+  CHECK(mouse.cursor_frame() != move);
+  mouse.touch(5, 470, 130, false);
+  mouse.lift(5);
+  mouse.lift(4);
+  rig.frames(3);
+  CHECK(chart.panel_position() == settled);
+
+  if (chart.panel() == ChartPanel::kPlot) {
+    chart.exit_plotting();
+  }
+  if (chart.panel() != ChartPanel::kTools) {
+    rig.frames(2);
+    chart.start_annotating();
+    rig.frames(3);
+  }
+  REQUIRE(mouse.touchpad_active());
+  for (int i = 0; i < 2; ++i) {
+    start_drag();
+    mouse.lift(5);
+    mouse.lift(4);
+    rig.frames(2);
+    CHECK_FALSE(mouse.touchpad_pressed());
+    CHECK(mouse.cursor_frame() != move);
+  }
+  pad_click(rig, on_tools(chart, tool_button(ChartTool::kMark)));
+  CHECK(chart.tool() == ChartTool::kMark);
+}
+
+TEST_CASE("The relative cursor keeps ownership of the left button", "[precision][drag-lock]") {
+  SH_REQUIRE_INSTALL(install);
+  ControlRig rig(install);
+  ChartStation& chart = open_touch_chart(rig);
+  ui::Mouse& mouse = rig.gui.mouse();
+  const auto tool = on_tools(chart, tool_button(ChartTool::kMark));
+  mouse.stop_touchpad();
+  mouse.update(tool[0], tool[1], ui::kButtonLeft, 0, true);
+  rig.frames(2);
+  REQUIRE(mouse.touchpad_active());
+  CHECK(mouse.buttons() == 0);
+
+  mouse.update(tool[0], tool[1], ui::kButtonLeft, 0, true);
+  CHECK(mouse.buttons() == 0);
+  move_cursor(rig, tool);
+  mouse.touch(4, 80, 400);
+  CHECK(mouse.touchpad_pressed());
+  mouse.update(tool[0], tool[1], 0, 0);
+  CHECK((mouse.buttons() & ui::kButtonLeft) != 0);
+  mouse.lift(4);
+  rig.frames(3);
+  CHECK(chart.tool() == ChartTool::kMark);
+  CHECK_FALSE(mouse.touchpad_pressed());
+  CHECK(mouse.buttons() == 0);
 }
 
 TEST_CASE("The mobile bottom bar yields to plotter captures and keeps CONN reachable", "[bottom-bar][precision]") {
@@ -1435,7 +1576,7 @@ TEST_CASE("Direct plot exits cancel a held press and restore absolute touch", "[
     rig.frames(2);
     const auto moved = chart.panel_position();
     REQUIRE(moved != old);
-    tap_button(rig, on_tools(chart, tool_button(ChartTool::kMark)));
+    pad_click(rig, on_tools(chart, tool_button(ChartTool::kMark)));
     CHECK(chart.tool() == ChartTool::kMark);
     move_cursor(rig, {520, 155});
     mouse.touch(1, 150, 445);
@@ -1443,9 +1584,12 @@ TEST_CASE("Direct plot exits cancel a held press and restore absolute touch", "[
     tap_button(rig, on_tools(chart, kMapControlsSwitch));
     mouse.lift(1);
     rig.frames(2);
+    CHECK(chart.panel() == ChartPanel::kTools);
+    pad_click(rig, on_tools(chart, kMapControlsSwitch));
     CHECK(chart.panel() == ChartPanel::kMap);
     CHECK(chart.panel_position() == moved);
-    CHECK(chart.annotations().empty());
+    REQUIRE(chart.annotations().items().size() == 1);
+    CHECK(chart.annotations().items()[0].points.front() == world_at(chart, 520, 155));
   }
   SECTION("PLOT COURSE exits without a waypoint") {
     chart.exit_annotating();

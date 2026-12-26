@@ -490,8 +490,18 @@ void ChartStation::event(const ui::Event& event) {
     env_.bar.set_escape_passthrough(false);
     return;
   }
+  const bool touch_tools = touch_screen() && panels_.active() == static_cast<int>(ChartPanel::kTools);
+  if (touch_tools && event.from_touch) {
+    return;  // An absolute touch queued before the relative cursor took over.
+  }
   if ((event.flags & ui::kEventLeftDown) != 0) {
     panels_.hover_at_press(event.x, event.y);
+  }
+  if (touch_tools && !pad_map_press_ && panels_.touch_drag(event)) {
+    if (!panels_.locked()) {
+      zoom_hold_ = false;
+    }
+    return;
   }
   if (env_.ui.features.chart_tools && tools_event(event)) {
     return;
@@ -546,6 +556,9 @@ void ChartStation::update() {
 
 void ChartStation::view_update() {
   // chart_view_update (0x2a875)
+  if (panels_.active() != ChartPanelHost::kNone && panels_.active() != panels_.requested()) {
+    stop_touchpad();
+  }
   sync_touchpad();
   panels_.update();
   const int active = panels_.active();
@@ -556,7 +569,7 @@ void ChartStation::view_update() {
   const bool dragging = panels_.locked();
   // A map drag across the title strip must never grab the panel.
   if (!pinch_ && !pad_map_press_) {
-    panels_.handle_mouse();
+    panels_.handle_mouse(touch_screen() && panel() == ChartPanel::kTools);
   }
   if (dragging && !panels_.locked()) {
     // The drag's end clears the whole flag.

@@ -105,7 +105,7 @@ void ChartPanelHost::close_panel() {
   slots_[static_cast<std::size_t>(active_)].close();
 }
 
-void ChartPanelHost::handle_mouse() {
+void ChartPanelHost::handle_mouse(bool touch_drag_only) {
   // chart_view_handle_mouse (0x2ac8e)
   ui::Mouse& mouse = gui_.mouse();
   const int mx = mouse.x();
@@ -116,14 +116,16 @@ void ChartPanelHost::handle_mouse() {
   }
   if (open_) {
     if (dragging_) {
-      if (!button) {
-        if (hooks_.cursor) {
-          hooks_.cursor(ChartCursor::kDefault);
+      if (touch_drag_only) {
+        // Normally the queued release ends the drag. Reconcile if the
+        // queue could not hold even the cancellation, after earlier edges.
+        if (!mouse.touchpad_pressed() && gui_.events().size() == 0) {
+          finish_drag();
         }
-        locked_ = false;
-        dragging_ = false;
-      } else {
+      } else if (button) {
         drag(mx, my);
+      } else {
+        finish_drag();
       }
       last_mouse_.reset();
       return;
@@ -135,14 +137,8 @@ void ChartPanelHost::handle_mouse() {
         set_hovered(false);
       }
     } else if (hovered_) {
-      if (button && my < r.y0 + kDragStrip) {
-        if (hooks_.cursor) {
-          hooks_.cursor(ChartCursor::kDrag);
-        }
-        drag_dx_ = mx - r.x0;
-        drag_dy_ = my - r.y0;
-        locked_ = true;
-        dragging_ = true;
+      if (!touch_drag_only && button && my < r.y0 + kDragStrip) {
+        start_drag(mx, my, r);
       }
     } else {
       set_hovered(true);
@@ -158,6 +154,55 @@ void ChartPanelHost::handle_mouse() {
     }
     last_mouse_ = std::array<int, 2>{mx, my};
   }
+}
+
+bool ChartPanelHost::touch_drag(const ui::Event& event) {
+  if (!event.touchpad) {
+    return false;
+  }
+  if (dragging_) {
+    const bool moved = (event.flags & ui::kEventMoved) != 0;
+    if (event.cancelled || (event.flags & ui::kEventLeftUp) != 0 ||
+        (moved && (event.buttons & ui::kButtonLeft) == 0)) {
+      finish_drag();
+      return true;
+    }
+    if (moved) {
+      drag(event.x, event.y);
+      return true;
+    }
+  }
+  if (!open_ || event.cancelled || (event.flags & ui::kEventLeftDown) == 0) {
+    return false;
+  }
+  const ui::Rect r = *active_rect();
+  if (event.x < r.x0 || event.x > r.x1 || event.y < r.y0 || event.y >= r.y0 + kDragStrip) {
+    return false;
+  }
+  start_drag(event.x, event.y, r);
+  return true;
+}
+
+void ChartPanelHost::start_drag(int x, int y, const ui::Rect& rect) {
+  if (hooks_.cursor) {
+    hooks_.cursor(ChartCursor::kDrag);
+  }
+  drag_dx_ = x - rect.x0;
+  drag_dy_ = y - rect.y0;
+  locked_ = true;
+  dragging_ = true;
+}
+
+void ChartPanelHost::finish_drag() {
+  if (!dragging_) {
+    return;
+  }
+  if (hooks_.cursor) {
+    hooks_.cursor(ChartCursor::kDefault);
+  }
+  locked_ = false;
+  dragging_ = false;
+  last_mouse_.reset();
 }
 
 void ChartPanelHost::hover_at_press(int x, int y) {

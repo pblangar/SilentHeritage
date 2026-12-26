@@ -42,6 +42,7 @@
 | UX-010 | UX | Navigation Panel V1 | P1 | Descartado por decisión de producto | — |
 | UX-011 | UX | Evaluar integración de botones flotantes secundarios en menú lateral y paneles contextuales | P2 | En pausa tras el descarte de UX-010 | Por decidir |
 | UX-012 | UX | Bottom Bar Touch V1 para Android Extended | P1 | En desarrollo, pendiente de validación en S23 | v1.0.0-rc.1, provisional |
+| UX-013 | UX | Corregir el bloqueo de arrastre de Chart Tools en Android | P1 | Implementado en rama, pendiente de revisión y validación en S23 | v1.0.0, provisional |
 | UX-009 | UX | Estación de escucha / hidrófonos con rumbos acústicos y registros de contacto | P1 | Idea técnica; requiere prototipo y revisión UX | Por decidir |
 | AUD-001 | AUD | Música ambiental naval: referencia BSO *La caza del Octubre Rojo* | P2 | Idea / revisar derechos y arquitectura de audio | Por decidir |
 | VIS-001 | VIS | Estados de mar 0/1/2 visualmente reconocibles | P1 | Por investigar / prototipo | Por decidir |
@@ -133,6 +134,13 @@
 #### UX-012 — Bottom Bar Touch V1
 - **Objetivo:** ajustar los márgenes del reloj y de los botones inferiores en Android Extended y ampliar sus zonas táctiles donde la estación permita hacerlo.
 - **Aceptación:** conservar la posición y los gráficos de la barra, mantener la prioridad del plóter y de los instrumentos, y validar la comodidad en Galaxy S23 horizontal. [Cálculo y checklist](mobile-bottom-bar-touch.md).
+
+#### UX-013 — Bloqueo de arrastre de Chart Tools en Android
+- **Problema:** la caja de herramientas puede quedarse con el cursor de desplazamiento y dejar de aceptar sus controles.
+- **Causa reproducida:** la lógica anterior iniciaba el arrastre al observar el botón izquierdo pulsado sobre la cabecera, incluso si CLICK se había pulsado sobre otro control. También podía omitir un `LeftUp` seguido de otro `LeftDown` antes del siguiente fotograma y retener el arrastre anterior. La activación directa de controles internos seguía un recorrido separado.
+- **Alcance:** iniciar el arrastre únicamente con un `LeftDown` virtual en la cabecera, seguir los movimientos de ese gesto y soltar con `LeftUp`, cancelación o cambio de panel. Usar cursor relativo y CLICK para todos los controles internos. Conservar CONN y el EXIT directo de PLOT COURSE.
+- **Aceptación:** confirmar en Galaxy S23 que se puede arrastrar repetidamente, que pulsar fuera de la cabecera no arma el arrastre y que levantar ambos dedos, cambiar de panel o salir de la aplicación restaura el cursor. Verificar selección de herramienta, tinta y símbolo, zoom, cambios de panel, pellizco, desplazamiento del mapa y barra inferior.
+- **Estado:** implementado en la rama `fix/android-chart-tools-drag-lock`. Revisión y validación en el dispositivo pendientes. Candidato provisional a `v1.0.0`.
 
 ### Música y ambientación sonora
 
