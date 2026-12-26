@@ -37,7 +37,40 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Classify documentation-only changes
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          echo "build=true" >> "$GITHUB_OUTPUT"
+          if [[ "$EVENT_NAME" != pull_request && "$EVENT_NAME" != push ]]; then
+            exit 0
+          fi
+          if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
+            exit 0
+          fi
+          if ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            exit 0
+          fi
+          if ! git diff --name-only -z "$BASE_SHA" HEAD > "$RUNNER_TEMP/changed-files"; then
+            exit 0
+          fi
+          [[ -s "$RUNNER_TEMP/changed-files" ]] || exit 0
+          docs_only=true
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              docs/*|*.md|*.MD) ;;
+              *) docs_only=false; break ;;
+            esac
+          done < "$RUNNER_TEMP/changed-files"
+          if [[ "$docs_only" == true ]]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "Documentation-only change: skipping compilation." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Validate release tooling and resolve version
+        if: steps.changes.outputs.build != 'false'
         id: version
         env:
           GH_TOKEN: ${{ github.token }}
@@ -64,6 +97,7 @@ jobs:
           fi
 
       - name: Install Android build dependencies
+        if: steps.changes.outputs.build != 'false'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -73,6 +107,7 @@ jobs:
             "ndk;29.0.14206865" < <(yes) > /dev/null
 
       - name: Build and verify Extended APK
+        if: steps.changes.outputs.build != 'false'
         env:
           SH_VERSION_NAME: ${{ steps.version.outputs.version }}
           SH_VERSION_CODE: ${{ steps.version.outputs.code }}
@@ -125,7 +160,8 @@ jobs:
             cp notes.md dist/
           fi
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - if: steps.changes.outputs.build != 'false'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: SilentHeritageExtended-${{ steps.version.outputs.version }}
           path: dist/
