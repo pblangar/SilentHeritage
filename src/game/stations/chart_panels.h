@@ -119,7 +119,10 @@ class ChartPanelHost {
   // `chart_view_handle_mouse`: the pointer over the panel (hover callback,
   // view hotspot disabled), the drag, else the mouse-move callback when the
   // pointer moved.
-  void handle_mouse();
+  void handle_mouse(bool touch_drag_only = false);
+  // Mobile Chart Tools moves from the virtual button's queued events.
+  bool touch_drag(const ui::Event& event);
+  void finish_drag();
   // Forces the next `handle_mouse` to call the mouse-move callback
   // (0x118a88).
   void force_mouse_move() { last_mouse_.reset(); }
@@ -136,6 +139,7 @@ class ChartPanelHost {
   void redraw();
 
  private:
+  void start_drag(int x, int y, const ui::Rect& rect);
   void drag(int mx, int my);  // chart_view_drag_panel
   void set_hovered(bool hovered);
 

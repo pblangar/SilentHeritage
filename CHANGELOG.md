@@ -2,6 +2,11 @@
 
 ## Mobile [Unreleased]
 
+- Fixed a Chart Tools drag lock on Android Extended (UX-013). A fresh CLICK
+  press on the title bar starts the drag, and release or interruption ends it.
+  Internal toolbox controls use the relative cursor and CLICK. The global CONN
+  shortcut and the PLOT COURSE exit still accept direct taps.
+
 - Bottom Bar Touch V1 (UX-012), pending integration and Galaxy S23 validation.
   Android Extended positions the original clock and buttons within side
   margins, and extends individual button tap targets where they fit above the

@@ -422,10 +422,10 @@ std::optional<ui::Event> ChartStation::tap_target(int x, int y) const {
     if (!h.enabled() || !h.control || x < h.x0 || x > h.x1 || y < top || y > h.y1) {
       continue;
     }
-    const bool exit = bar_exit || h.control == panel_exit_;
-    const bool tool = panel() == ChartPanel::kTools && h.owner == panel_dialog_.get() &&
-                      !panels_.locked() && !zoom_box_.is_open() && !env_.gui.mouse().touchpad_pressed();
-    if ((exit || tool) && !h.control->is_disabled(h.sub)) {
+    // Chart Tools controls use the relative cursor and CLICK, including
+    // its panel switches. Keep the global CONN exit and PLOT COURSE's EXIT.
+    const bool exit = bar_exit || (panel() == ChartPanel::kPlot && h.control == panel_exit_);
+    if (exit && !h.control->is_disabled(h.sub)) {
       // Use the same targeted activation as a hotkey. No artificial mouse
       // press can reach the chart, even when the cursor is over open water.
       return ui::Event{.flags = ui::kEventKey, .key = ui::kKeyActivate, .x = x, .y = y,
@@ -450,6 +450,10 @@ void ChartStation::sync_touchpad() {
 
 void ChartStation::stop_touchpad() {
   ui::Mouse& mouse = env_.gui.mouse();
+  if (touch_screen() && panels_.active() == static_cast<int>(ChartPanel::kTools) && panels_.dragging()) {
+    panels_.finish_drag();
+    zoom_hold_ = false;
+  }
   if (mouse.touchpad_active()) {
     pad_cursor_ = std::array{mouse.x(), mouse.y()};
     mouse.stop_touchpad();
