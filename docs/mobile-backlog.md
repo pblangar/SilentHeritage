@@ -43,6 +43,7 @@
 | UX-011 | UX | Evaluar integración de botones flotantes secundarios en menú lateral y paneles contextuales | P2 | En pausa tras el descarte de UX-010 | Por decidir |
 | UX-012 | UX | Bottom Bar Touch V1 para Android Extended | P1 | En desarrollo, pendiente de validación en S23 | v1.0.0-rc.1, provisional |
 | UX-013 | UX | Corregir el bloqueo de arrastre de Chart Tools en Android | P1 | Implementado en rama, pendiente de revisión y validación en S23 | v1.0.0, provisional |
+| UX-014 | UX | Mejorar la precisión táctil de la barra inferior de Android Extended | P1 | Implementado en rama, pendiente de revisión y validación en S23 | v1.0.0, provisional |
 | UX-009 | UX | Estación de escucha / hidrófonos con rumbos acústicos y registros de contacto | P1 | Idea técnica; requiere prototipo y revisión UX | Por decidir |
 | AUD-001 | AUD | Música ambiental naval: referencia BSO *La caza del Octubre Rojo* | P2 | Idea / revisar derechos y arquitectura de audio | Por decidir |
 | VIS-001 | VIS | Estados de mar 0/1/2 visualmente reconocibles | P1 | Por investigar / prototipo | Por decidir |
@@ -141,6 +142,11 @@
 - **Alcance:** iniciar el arrastre únicamente con un `LeftDown` virtual en la cabecera, seguir los movimientos de ese gesto y soltar con `LeftUp`, cancelación o cambio de panel. Usar cursor relativo y CLICK para todos los controles internos. Conservar CONN y el EXIT directo de PLOT COURSE.
 - **Aceptación:** confirmar en Galaxy S23 que se puede arrastrar repetidamente, que pulsar fuera de la cabecera no arma el arrastre y que levantar ambos dedos, cambiar de panel o salir de la aplicación restaura el cursor. Verificar selección de herramienta, tinta y símbolo, zoom, cambios de panel, pellizco, desplazamiento del mapa y barra inferior.
 - **Estado:** implementado en la rama `fix/android-chart-tools-drag-lock`. Revisión y validación en el dispositivo pendientes. Candidato provisional a `v1.0.0`.
+
+#### UX-014 — Precisión táctil de la barra inferior
+- **Problema:** los recortes de superficie y la obligación de soltar dentro del mismo botón o segmento obligan a repetir toques con el pulgar.
+- **Alcance:** ampliar el área libre alrededor de los botones y mantener al soltar el control elegido al apoyar, dentro de un radio de 12 dp. Conservar sprites, posiciones, Crew Log, la barra en escritorio y las rutas del mapa y sus herramientas.
+- **Aceptación:** probar los bordes y los tres segmentos de compresión, incluida la deriva hacia un vecino, los arrastres, el segundo dedo y la pérdida de foco. Verificar los gestos de estación y la comodidad en ambas orientaciones horizontales del Galaxy S23. [Geometría y checklist](mobile-bottom-bar-touch.md#precisión-táctil-ux-014).
 
 ### Música y ambientación sonora
 

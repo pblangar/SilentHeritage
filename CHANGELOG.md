@@ -2,6 +2,11 @@
 
 ## Mobile [Unreleased]
 
+- Improved Android Extended bottom bar tap targeting (UX-014). Use more of
+  the space around buttons while preserving station gestures. Confirm the
+  button or time-compression segment selected at touch-down even if the
+  thumb drifts slightly before lifting.
+
 - Fixed a Chart Tools drag lock on Android Extended (UX-013). A fresh CLICK
   press on the title bar starts the drag, and release or interruption ends it.
   Internal toolbox controls use the relative cursor and CLICK. The global CONN

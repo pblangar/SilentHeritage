@@ -8,6 +8,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <vector>
@@ -16,6 +17,7 @@
 #include "core/features.h"
 #include "game/command_bar.h"
 #include "game/extended_config.h"
+#include "game/mission_session.h"
 #include "game_data.h"
 #include "platform/display.h"
 #include "sim/clock.h"
@@ -391,9 +393,9 @@ TEST_CASE("mission menu: off, END MISSION? has no options or save", "[controls][
 namespace sh {
 
 TEST_CASE("mobile bottom bar: window safe area is projected into the logical picture", "[bottom-bar]") {
-  CHECK(bar_touch_metrics(2340, 1080, 45, 2304, 1040, 480, 3) == BarTouchMetrics{20, 16, 64, 11});
+  CHECK(bar_touch_metrics(2340, 1080, 45, 2304, 1040, 480, 3) == BarTouchMetrics{20, 16, 64, 16, 6, 20, 16});
   // Here the unsafe pixels are already in the letterbox.
-  CHECK(bar_touch_metrics(2340, 1080, 45, 2304, 640, 480, 3) == BarTouchMetrics{16, 16, 64, 11});
+  CHECK(bar_touch_metrics(2340, 1080, 45, 2304, 640, 480, 3) == BarTouchMetrics{16, 16, 64, 16, 6, 12, 12});
   CHECK(bar_touch_metrics(0, 0, 0, 0, 640, 480, 0) == BarTouchMetrics{});
 }
 
@@ -425,8 +427,19 @@ TEST_CASE("mobile bottom bar: graphics, spacing and targeting follow the station
     CHECK(spot.x1 == x + 71);
     CHECK(spot.y0 == kCommandBarTop);
     CHECK(spot.y1 == kCommandBarTop + 19);
-    CHECK_FALSE(bar.mobile_tap(x - 1, kBarY + 10));
-    CHECK_FALSE(bar.mobile_tap(x + 72, kBarY + 10));
+    const auto centre = bar.mobile_tap(x + 36, kBarY + 10);
+    REQUIRE(centre);
+    CHECK(centre->event.hotspot == visible->event.hotspot);
+    const auto bottom = bar.mobile_tap(x + 36, kBarY + 20);
+    REQUIRE(bottom);
+    CHECK(bottom->target.id == centre->target.id);
+    CHECK_FALSE(bar.mobile_tap(x + 36, kBarY + 21));
+    if (i < 2) {
+      CHECK_FALSE(bar.mobile_tap(x - 1, kBarY + 10)); // Equidistant gap.
+    }
+    if (i > 0) {
+      CHECK_FALSE(bar.mobile_tap(x + 72, kBarY + 10));
+    }
   }
 
   // Inspect the actual bar strip, and the same Crew Log area a mouse uses.
@@ -439,7 +452,17 @@ TEST_CASE("mobile bottom bar: graphics, spacing and targeting follow the station
   REQUIRE(log >= 0);
   CHECK(gui.hotspots()[log].x0 >= 18 + 4 + 0x45 - offset);
   CHECK(gui.hotspots()[log].x1 < left);
-  CHECK_FALSE(bar.mobile_tap(right + 72, top));
+  CHECK_FALSE(bar.mobile_tap(110 - offset, kBarY + 5));
+  const auto right_padding = bar.mobile_tap(right + 75, top);
+  REQUIRE(right_padding);
+  CHECK(right_padding->target.id == bar.mobile_tap(right + 71, kBarY + 10)->target.id);
+  CHECK_FALSE(bar.mobile_tap(right + 76, top));
+
+  // If SDL reports an unsafe right margin, padding must stop at it even
+  // when the sprite uses the entire available width up to that edge.
+  screen.ui_state().bar_touch->safe_right = 19;
+  CHECK_FALSE(bar.mobile_tap(right + 72, kBarY + 10));
+  screen.ui_state().bar_touch->safe_right = 12;
 
   const int orders = right - 73;
   // A station hotspot may occupy part of the expansion. Find a point that
@@ -478,6 +501,74 @@ TEST_CASE("mobile bottom bar: graphics, spacing and targeting follow the station
   gui.events().post(upper->event);
   b.rig.frames(2);
   CHECK(b.orders.size() == 1);
+
+  const auto centre = bar.mobile_tap(left + 36, kBarY + 10);
+  REQUIRE(centre);
+  CHECK(centre->target.id != faster->target.id);
+  CHECK(centre->target.id != slower->target.id);
+  const auto minus_edge = bar.mobile_tap(left + 23, kBarY + 10);
+  const auto centre_left = bar.mobile_tap(left + 24, kBarY + 10);
+  const auto centre_right = bar.mobile_tap(left + 47, kBarY + 10);
+  const auto plus_edge = bar.mobile_tap(left + 48, kBarY + 10);
+  REQUIRE(minus_edge);
+  REQUIRE(centre_left);
+  REQUIRE(centre_right);
+  REQUIRE(plus_edge);
+  CHECK(minus_edge->target.id == slower->target.id);
+  CHECK(centre_left->target.id == centre->target.id);
+  CHECK(centre_right->target.id == centre->target.id);
+  CHECK(plus_edge->target.id == faster->target.id);
+  gui.events().post(centre->event);
+  b.rig.frames(2);
+  CHECK(screen.env().modals.modal_active());
+  CHECK_FALSE(bar.mobile_tap(left + 36, kBarY + 10));
+  CHECK(b.clock().requested_compression() == compression);
+}
+
+TEST_CASE("mobile bottom bar: only actual view gestures reserve space above the bar", "[bottom-bar][stations]") {
+  SH_REQUIRE_INSTALL(install);
+  test::ControlRig rig(install);
+  rig.screen.reset();
+  const SaveDir saves(std::filesystem::temp_directory_path());
+  const int width = GENERATE(640, 960);
+  MissionSession session({.install = install, .paths = rig.paths, .exe = rig.exe, .tables = rig.tables,
+                          .gui = rig.gui, .options = rig.options, .detail = rig.detail,
+                          .features = Features::extended(), .screen_width = [width] { return width; },
+                          .bar_touch = [](int) { return BarTouchMetrics{.height = 64}; }},
+                         Mission::load(install, rig.tables, "SCEN/HIST01.SCN", {}), saves);
+  auto& screen = session.screen();
+  screen.bar().on_orders = [](const ui::Rect&) {};
+  auto context = screen.mission().sim().context();
+  screen.mission().player().toggle_periscope(context);
+  const auto select = [&](StationId id) {
+    screen.stations().select(id);
+    for (int i = 0; i < 25; ++i) {
+      rig.tick += 5;
+      REQUIRE(screen.frame(5));
+    }
+    REQUIRE(screen.stations().current() == id);
+  };
+
+  select(StationId::kBridge);
+  const int right = width - 16 - 36;
+  REQUIRE(screen.stations().get(StationId::kBridge)->view_drag_at(right, 100));
+  CHECK_FALSE(screen.bar().mobile_tap(right, 100));
+  const auto free = screen.bar().mobile_tap(right, 420);
+  REQUIRE(free);
+  REQUIRE(screen.bar().mobile_tap(right, 469));
+  CHECK(free->target.id == screen.bar().mobile_tap(right, 469)->target.id);
+
+  select(StationId::kScope);
+  REQUIRE(screen.stations().get(StationId::kScope)->view_drag_at(600, 420));
+  REQUIRE(screen.bar().mobile_tap(600, 469));
+  CHECK_FALSE(screen.bar().mobile_tap(600, 420));
+  const int orders = width - screen.ui_state().bar_offset - 16 - 36 - 3 * 73;
+  REQUIRE(screen.bar().mobile_tap(orders, 469));
+  CHECK(screen.bar().mobile_tap(orders - 24, 420));
+
+  select(StationId::kChart);
+  REQUIRE(screen.bar().mobile_tap(right, 469));
+  CHECK_FALSE(screen.bar().mobile_tap(right, 458));
 }
 
 TEST_CASE("mobile bottom bar: SDL consumes one touch and emits only a valid tap", "[bottom-bar]") {
@@ -494,12 +585,15 @@ TEST_CASE("mobile bottom bar: SDL consumes one touch and emits only a valid tap"
   const SDL_WindowID window = SDL_GetWindowID(windows[0]);
   SDL_free(windows);
   const int offset = (960 - frame) / 2;
-  display.set_bar_touch_target([offset](int x, int y) -> std::optional<BarTouchTarget> {
+  // At this renderer scale 2 window units per dp gives one logical px per dp.
+  const float slop = bar_touch_metrics(1920, 960, 0, 1920, 960, 480, 2).slop;
+  bool original_available = true;
+  display.set_bar_touch_target([&, offset](int x, int y) -> std::optional<BarTouchTarget> {
     const int column = x + offset;
-    if (column < 800 || column > 944 || column == 872 || y < 410 || y >= 479) {
+    if (!original_available || column < 800 || column > 944 || column == 872 || y < 420 || y >= 479) {
       return std::nullopt;
     }
-    return BarTouchTarget{column < 872 ? 1u : 2u, 8};
+    return BarTouchTarget{column < 872 ? 1u : 2u, slop};
   });
 
   const auto emulated = [window](Uint32 type, int x, int y) {
@@ -508,8 +602,8 @@ TEST_CASE("mobile bottom bar: SDL consumes one touch and emits only a valid tap"
     e.button.windowID = window;
     e.button.which = SDL_TOUCH_MOUSEID;
     e.button.button = SDL_BUTTON_LEFT;
-    e.button.x = static_cast<float>(2 * x);
-    e.button.y = static_cast<float>(2 * y);
+    e.button.x = 2 * (x + 0.25f);
+    e.button.y = 2 * (y + 0.25f);
     REQUIRE(SDL_PushEvent(&e));
   };
   const auto finger = [window](Uint32 type, int x, int y, Sint64 id = 1) {
@@ -544,10 +638,35 @@ TEST_CASE("mobile bottom bar: SDL consumes one touch and emits only a valid tap"
     emulated(SDL_EVENT_MOUSE_BUTTON_UP, x, y);
     finger(SDL_EVENT_FINGER_UP, x, y);
   }
-  SECTION("a release in the gap or neighboring button cannot commit") {
-    const int end = GENERATE(872, 873);
-    emulated(SDL_EVENT_MOUSE_BUTTON_UP, end, y);
-    finger(SDL_EVENT_FINGER_UP, end, y);
+  SECTION("small movement retains the original target even across a gap or another target") {
+    const int dx = GENERATE(2, 5, 10, 12);  // gap, neighbor, natural motion, and the inclusive limit
+    finger(SDL_EVENT_FINGER_MOTION, x + dx, y);
+    emulated(SDL_EVENT_MOUSE_BUTTON_UP, x + dx, y);
+    finger(SDL_EVENT_FINGER_UP, x + dx, y);
+    const auto event = display.poll();
+    REQUIRE(event);
+    CHECK(event->type == EventType::kBarTap);
+    CHECK(event->bar_target == 1);
+    CHECK(event->x == x - offset);
+  }
+  SECTION("a lift just outside the original hitbox still commits") {
+    emulated(SDL_EVENT_MOUSE_BUTTON_UP, x, y - 10);
+    finger(SDL_EVENT_FINGER_UP, x, y - 10);
+    const auto event = display.poll();
+    REQUIRE(event);
+    CHECK(event->type == EventType::kBarTap);
+    CHECK(event->bar_target == 1);
+  }
+  SECTION("movement beyond the radius, including diagonal motion, cannot commit") {
+    const int dy = GENERATE(13, 15, 9);
+    const int dx = dy == 9 ? 9 : 0;
+    emulated(SDL_EVENT_MOUSE_BUTTON_UP, x + dx, y + dy);
+    finger(SDL_EVENT_FINGER_UP, x + dx, y + dy);
+  }
+  SECTION("a small lift cannot commit if the original target became unavailable") {
+    original_available = false;
+    emulated(SDL_EVENT_MOUSE_BUTTON_UP, x, y);
+    finger(SDL_EVENT_FINGER_UP, x, y);
   }
   SECTION("a cancelled finger cannot commit") {
     emulated(SDL_EVENT_MOUSE_BUTTON_UP, x, y);
