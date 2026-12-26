@@ -504,8 +504,12 @@ TEST_CASE("mobile bottom bar: graphics, spacing and targeting follow the station
 
   const auto centre = bar.mobile_tap(left + 36, kBarY + 10);
   REQUIRE(centre);
-  CHECK(centre->target.id != faster->target.id);
-  CHECK(centre->target.id != slower->target.id);
+  const auto minus = bar.mobile_tap(left + 10, kBarY + 10);
+  const auto plus = bar.mobile_tap(left + 60, kBarY + 10);
+  REQUIRE(minus);
+  REQUIRE(plus);
+  CHECK(centre->target.id != plus->target.id);
+  CHECK(centre->target.id != minus->target.id);
   const auto minus_edge = bar.mobile_tap(left + 23, kBarY + 10);
   const auto centre_left = bar.mobile_tap(left + 24, kBarY + 10);
   const auto centre_right = bar.mobile_tap(left + 47, kBarY + 10);
@@ -514,10 +518,10 @@ TEST_CASE("mobile bottom bar: graphics, spacing and targeting follow the station
   REQUIRE(centre_left);
   REQUIRE(centre_right);
   REQUIRE(plus_edge);
-  CHECK(minus_edge->target.id == slower->target.id);
+  CHECK(minus_edge->target.id == minus->target.id);
   CHECK(centre_left->target.id == centre->target.id);
   CHECK(centre_right->target.id == centre->target.id);
-  CHECK(plus_edge->target.id == faster->target.id);
+  CHECK(plus_edge->target.id == plus->target.id);
   gui.events().post(centre->event);
   b.rig.frames(2);
   CHECK(screen.env().modals.modal_active());
