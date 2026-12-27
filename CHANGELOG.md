@@ -5,7 +5,9 @@
 - Improved Android Extended bottom bar tap targeting (UX-014). Use more of
   the space around buttons while preserving station gestures. Confirm the
   button or time-compression segment selected at touch-down even if the
-  thumb drifts slightly before lifting.
+  thumb drifts slightly before lifting. In Chart, short taps above the bar
+  activate the corresponding button while drags and pinches go to the map.
+  Integrated in PR #10 and validated on the Galaxy S23, including Chart.
 
 - Fixed a Chart Tools drag lock on Android Extended (UX-013). A fresh CLICK
   press on the title bar starts the drag, and release or interruption ends it.
