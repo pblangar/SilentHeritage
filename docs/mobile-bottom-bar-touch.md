@@ -36,8 +36,12 @@ prueban con eventos SDL y quedan pendientes de validación física.
 La extensión cede a los hotspots activos, al mapa y a las zonas reales
 de giro y arrastre de cada estación. Crew Log conserva su área y los
 modales su prioridad. Las capturas del plóter conservan su propio flujo,
-incluida la salida absoluta a CONN. En CHART normal, el mapa ocupa la
-zona encima de la barra, por lo que allí la ampliación es limitada.
+incluida la salida absoluta a CONN. En CHART normal, la barra comparte
+la ampliación superior con el mapa libre bajo cada botón. Un toque breve
+activa el botón inicial. Un arrastre en esa franja se entrega al mapa y
+el segundo dedo cancela el toque de barra para permitir el pellizco.
+Los paneles, la colocación de la lupa y los modos de trazado mantienen
+su prioridad.
 
 ## Galaxy S23 en horizontal
 
@@ -55,7 +59,9 @@ zona encima de la barra, por lo que allí la ampliación es limitada.
 | CONN y telégrafo sin interferencias | NOT TESTED |
 | PERISCOPE, BRIDGE, TBT, prismáticos y mandos de vista sin interferencias | NOT TESTED |
 | Ambas orientaciones horizontales, con y sin pantalla ancha | NOT TESTED |
-| CHART, Plot Course y Chart Tools intactos, incluidos CLICK, cruceta, zoom y desplazamiento | NOT TESTED |
+| Un toque sobre los botones en CHART funciona también justo encima de la barra | NOT TESTED |
+| Un arrastre o pellizco que comience en esa franja mueve o amplía el mapa sin accionar la barra | NOT TESTED |
+| Plot Course y Chart Tools intactos, incluidos CLICK, cruceta, zoom y desplazamiento | NOT TESTED |
 | Iluminación roja correcta | NOT TESTED |
 | Estaciones centradas y panorámicas correctas | NOT TESTED |
 | Partidas guardadas y carga sin regresiones | NOT TESTED |

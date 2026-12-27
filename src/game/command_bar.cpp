@@ -10,6 +10,7 @@
 #include "game/crew_log_view.h"
 #include "game/extended_config.h"
 #include "game/options_controls.h"
+#include "game/stations/chart.h"
 #include "game/mission.h"
 #include "gfx/sprite.h"
 #include "gfx/text.h"
@@ -676,15 +677,22 @@ std::optional<ControlBar::MobileTap> ControlBar::mobile_tap(int x, int y) {
       (!above && env_.ui.features.crew_log && bar_x <= message_right_)) {
     return std::nullopt;
   }
-  if (above && ((current == StationId::kChart && x >= 0 && x < env_.gui.screen().width()) ||
-                (station && station->view_drag_at(x, y)))) {
+  if (above && station && station->view_drag_at(x, y)) {
     return std::nullopt;
+  }
+  int chart_map = -1;
+  if (above && current == StationId::kChart) {
+    const auto* chart = dynamic_cast<const ChartStation*>(station);
+    chart_map = chart ? chart->bar_touch_map_hotspot(x, y) : -1;
+    if (chart_map < 0) {
+      return std::nullopt;
+    }
   }
 
   const auto& hotspots = env_.gui.hotspots();
   for (int i = 0; i < static_cast<int>(hotspots.size()); ++i) {
     const auto& h = hotspots[i];
-    if (h.owner != dialog_.get() && h.enabled() && x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1) {
+    if (i != chart_map && h.owner != dialog_.get() && h.enabled() && x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1) {
       return std::nullopt;
     }
   }
@@ -710,7 +718,7 @@ std::optional<ControlBar::MobileTap> ControlBar::mobile_tap(int x, int y) {
     return std::nullopt;
   }
   const auto id = (build_id_ << 16) | (*slot * 3 + button->touch_part(bar_x));
-  return MobileTap{.target = {id, touch->slop},
+  return MobileTap{.target = {id, touch->slop, chart_map >= 0},
                    .event = {.flags = ui::kEventKey, .key = ui::kKeyActivate, .x = x, .y = y,
                              .hotspot = hotspot, .dialog = dialog_.get(), .bar_target = id}};
 }

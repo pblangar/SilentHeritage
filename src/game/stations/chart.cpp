@@ -708,6 +708,14 @@ void ChartStation::redraw_overlays() {
   overlays_in_panel_ = reached;
 }
 
+int ChartStation::bar_touch_map_hotspot(int x, int y) const {
+  if (!dialog_ || click_mode_ != ChartClickMode::kSelectTarget || zoom_box_.is_open() || pointer_.active() ||
+      panels_.locked() || pinch_ || !pointer_on_map(x, y)) {
+    return -1;
+  }
+  return env_.gui.hotspots().first_of(dialog_.get());
+}
+
 std::optional<ui::Rect> ChartStation::panel_on_map() const {
   if (!panels_.is_open()) {
     return std::nullopt;

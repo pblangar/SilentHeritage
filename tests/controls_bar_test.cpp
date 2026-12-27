@@ -18,6 +18,7 @@
 #include "game/command_bar.h"
 #include "game/extended_config.h"
 #include "game/mission_session.h"
+#include "game/stations/chart.h"
 #include "game_data.h"
 #include "platform/display.h"
 #include "sim/clock.h"
@@ -571,8 +572,26 @@ TEST_CASE("mobile bottom bar: only actual view gestures reserve space above the 
   CHECK(screen.bar().mobile_tap(orders - 24, 420));
 
   select(StationId::kChart);
-  REQUIRE(screen.bar().mobile_tap(right, 469));
-  CHECK_FALSE(screen.bar().mobile_tap(right, 458));
+  const auto visible = screen.bar().mobile_tap(right, 469);
+  const auto above = screen.bar().mobile_tap(right, 415);
+  REQUIRE(visible);
+  REQUIRE(above);
+  CHECK(above->target.over_chart);
+  CHECK(above->target.id == visible->target.id);
+  CHECK_FALSE(screen.bar().mobile_tap(right, 414));
+  CHECK_FALSE(screen.bar().mobile_tap(width - 16 - 73, 440));
+
+  // Sharing the map's backdrop does not bypass a real hotspot or the
+  // magnifier's placement click.
+  ui::Dialog priority(rig.gui, right - 5, 430, 10, 15, 0, &rig.gui.screen());
+  priority.emplace<ui::Area>(0, 0, 9, 14, nullptr, nullptr);
+  priority.open();
+  CHECK_FALSE(screen.bar().mobile_tap(right, 435));
+  priority.close();
+  auto& chart = dynamic_cast<ChartStation&>(*screen.stations().get(StationId::kChart));
+  chart.zoom_box_grow();
+  REQUIRE(chart.zoom_box() != 0);
+  CHECK_FALSE(screen.bar().mobile_tap(right, 440));
 }
 
 TEST_CASE("mobile bottom bar: SDL consumes one touch and emits only a valid tap", "[bottom-bar]") {
@@ -694,6 +713,119 @@ TEST_CASE("mobile bottom bar: SDL consumes one touch and emits only a valid tap"
     finger(SDL_EVENT_FINGER_UP, x - 5, y, 2);
   }
   CHECK_FALSE(display.poll());
+}
+
+TEST_CASE("mobile bottom bar: Chart strip distinguishes taps, pan and pinch", "[bottom-bar][precision]") {
+  SH_REQUIRE_INSTALL(install);
+  BarRig b(install, Features::extended(), 960, BarTouchMetrics{.height = 64});
+  auto& screen = *b.rig.screen;
+  auto& gui = b.rig.gui;
+  gui.mouse().set_edges(ui::PointerEdges::kNone);
+  b.rig.key(0x3f00);  // F5
+  b.rig.settle();
+  REQUIRE(screen.stations().current() == StationId::kChart);
+  auto& chart = dynamic_cast<ChartStation&>(*screen.stations().get(StationId::kChart));
+
+  SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+  Display display("test", 1, Scaling::kSharp, true, 1920, 960);
+  display.present(screen.screen(), Palette{});
+  while (display.poll()) {
+  }
+  display.set_bar_touch_target([&](int x, int y) -> std::optional<BarTouchTarget> {
+    const auto tap = screen.bar().mobile_tap(x, y);
+    return tap ? std::optional{tap->target} : std::nullopt;
+  });
+  const auto feed = [&] {
+    while (const auto event = display.poll()) {
+      if (event->type == EventType::kMouseDown || event->type == EventType::kMouseMove ||
+          event->type == EventType::kMouseUp) {
+        const auto buttons = event->type == EventType::kMouseDown ? ui::kButtonLeft
+                             : event->type == EventType::kMouseUp ? 0
+                                                                : gui.mouse().buttons();
+        gui.mouse().update(event->x, event->y, static_cast<std::uint8_t>(buttons), 0, true, event->cancelled);
+      } else if (event->type == EventType::kFingerDown || event->type == EventType::kFingerMove) {
+        gui.mouse().touch(event->finger, event->x, event->y, event->type == EventType::kFingerDown);
+      } else if (event->type == EventType::kFingerUp) {
+        gui.mouse().lift(event->finger, event->cancelled);
+      } else if (event->type == EventType::kBarTap) {
+        const auto tap = screen.bar().mobile_tap(event->x, event->y);
+        REQUIRE(tap);
+        REQUIRE(tap->target.id == event->bar_target);
+        gui.events().post(tap->event);
+      }
+    }
+    b.rig.frames(2);
+  };
+
+  int count = 0;
+  SDL_Window** windows = SDL_GetWindows(&count);
+  REQUIRE(count == 1);
+  const SDL_WindowID window = SDL_GetWindowID(windows[0]);
+  SDL_free(windows);
+  constexpr int orders = 960 - 16 - 72 - 73;
+  constexpr int x = orders + 70;  // Near the edge shared with CONN.
+  constexpr int y = 439;
+  const auto mouse = [window](Uint32 type, int px, int py) {
+    SDL_Event e{};
+    e.type = type;
+    e.button.windowID = window;
+    e.button.which = SDL_TOUCH_MOUSEID;
+    e.button.button = SDL_BUTTON_LEFT;
+    e.button.x = 2 * (px + 0.25f);
+    e.button.y = 2 * (py + 0.25f);
+    REQUIRE(SDL_PushEvent(&e));
+  };
+  const auto finger = [window](Uint32 type, int px, int py, Sint64 id = 1) {
+    SDL_Event e{};
+    e.type = type;
+    e.tfinger.windowID = window;
+    e.tfinger.touchID = 1;
+    e.tfinger.fingerID = id;
+    e.tfinger.x = (px + 0.25f) / 960;
+    e.tfinger.y = (py + 0.25f) / 480;
+    REQUIRE(SDL_PushEvent(&e));
+  };
+  REQUIRE(screen.bar().mobile_tap(x, y));
+  mouse(SDL_EVENT_MOUSE_BUTTON_DOWN, x, y);
+  finger(SDL_EVENT_FINGER_DOWN, x, y);
+  feed();
+  CHECK(gui.mouse().buttons() == 0);
+  REQUIRE(gui.mouse().touches().size() == 1);
+  CHECK(b.orders.empty());
+
+  SECTION("a short tap activates only ORDERS") {
+    mouse(SDL_EVENT_MOUSE_BUTTON_UP, x + 5, y);
+    finger(SDL_EVENT_FINGER_UP, x + 5, y);
+    feed();
+    REQUIRE(b.orders.size() == 1);
+    CHECK(b.orders.front().x0 == orders);
+    CHECK(screen.stations().current() == StationId::kChart);
+  }
+  SECTION("a drag pans instead of triggering ORDERS") {
+    const auto centre = chart.view().center_x();
+    finger(SDL_EVENT_FINGER_MOTION, x - 55, y);
+    feed();
+    CHECK(chart.view().center_x() != centre);
+    mouse(SDL_EVENT_MOUSE_BUTTON_UP, x - 55, y);
+    finger(SDL_EVENT_FINGER_UP, x - 55, y);
+    feed();
+    CHECK(b.orders.empty());
+  }
+  SECTION("a second finger keeps pinch available and suppresses the button") {
+    const auto zoom = chart.view().zoom();
+    finger(SDL_EVENT_FINGER_DOWN, x - 60, y - 10, 2);
+    feed();
+    finger(SDL_EVENT_FINGER_MOTION, x - 135, y - 20, 2);
+    feed();
+    CHECK(chart.view().zoom() > zoom);
+    mouse(SDL_EVENT_MOUSE_BUTTON_UP, x, y);
+    finger(SDL_EVENT_FINGER_UP, x, y);
+    finger(SDL_EVENT_FINGER_UP, x - 135, y - 20, 2);
+    feed();
+    CHECK(b.orders.empty());
+  }
+  CHECK(gui.mouse().buttons() == 0);
+  CHECK(gui.mouse().touches().empty());
 }
 
 }  // namespace sh

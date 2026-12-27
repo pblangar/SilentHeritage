@@ -47,6 +47,7 @@ inline BarTouchMetrics bar_touch_metrics(int width, int height, int safe_left, i
 struct BarTouchTarget {
   std::uint64_t id;
   float slop;
+  bool over_chart = false;
 };
 
 }  // namespace sh

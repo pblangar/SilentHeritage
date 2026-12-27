@@ -119,7 +119,7 @@ class BarTouchPress {
     if (active()) {
       move(x, y);
     }
-    const auto tap = active() && !cancelled && !cancelled_ && fingers_.size() == 1 && original && original->id == target_->id
+    const auto tap = active() && !cancelled && !cancelled_ && fingers_.size() == 1 && original && matches(*original)
                          ? target_
                          : std::nullopt;
     fingers_.erase(found);
@@ -129,6 +129,10 @@ class BarTouchPress {
     return tap;
   }
 
+  bool over_chart() const { return target_ && target_->over_chart; }
+  bool cancelled() const { return cancelled_; }
+  bool matches(BarTouchTarget target) const { return target_->id == target.id && over_chart() == target.over_chart; }
+  void yield_to_chart() { target_.reset(); }
   void cancel() { cancelled_ = true; }
   int x() const { return static_cast<int>(std::floor(x_)); }
   int y() const { return static_cast<int>(std::floor(y_)); }
@@ -325,6 +329,9 @@ struct Display::Impl {
           }
           return false;
         }
+        // Let the chart see real fingers while the emulated mouse press
+        // is undecided. A second finger can then pinch without a map click.
+        const bool over_chart = bar_press.over_chart();
         SDL_Event r = e;
         SDL_ConvertEventToRenderCoordinates(renderer, &r);
         const float x = r.tfinger.x - frame_x();
@@ -332,7 +339,18 @@ struct Display::Impl {
         if (e.type == SDL_EVENT_FINGER_DOWN) {
           bar_press.finger_down(finger);
         } else if (e.type == SDL_EVENT_FINGER_MOTION) {
+          const bool may_pan = over_chart && !bar_press.cancelled();
           bar_press.move(x, y);
+          if (may_pan && bar_press.cancelled()) {
+            const auto original = bar_target(bar_press.x(), bar_press.y());
+            if (original && bar_press.matches(*original)) {
+              pending.push_back({.type = EventType::kMouseDown, .x = bar_press.x(), .y = bar_press.y(),
+                                 .button = MouseButton::kLeft, .from_touch = true});
+              pending.push_back({.type = EventType::kMouseMove, .x = static_cast<int>(std::floor(x)),
+                                 .y = static_cast<int>(std::floor(y)), .from_touch = true});
+              bar_press.yield_to_chart();
+            }
+          }
         } else {
           // Validate the captured target against the current station and
           // layout, without picking a different control under the lift.
@@ -342,7 +360,7 @@ struct Display::Impl {
                                .bar_target = tap->id});
           }
         }
-        return true;
+        return !over_chart;
       }
       case SDL_EVENT_WILL_ENTER_BACKGROUND:
       case SDL_EVENT_WINDOW_FOCUS_LOST:
@@ -858,6 +876,9 @@ std::optional<InputEvent> Display::poll() {
         const int y = static_cast<int>(std::floor(r.button.y));
         if (const auto target = impl_->bar_target(x, y)) {
           impl_->bar_press.begin(*target, r.button.x - impl_->frame_x(), r.button.y);
+          if (target->over_chart) {
+            impl_->touch_press.down(true, false);  // Keep the real finger stream for the map.
+          }
           continue;
         }
       }
