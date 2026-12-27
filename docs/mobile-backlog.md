@@ -43,7 +43,7 @@
 | UX-011 | UX | Evaluar integración de botones flotantes secundarios en menú lateral y paneles contextuales | P2 | En pausa tras el descarte de UX-010 | Por decidir |
 | UX-012 | UX | Bottom Bar Touch V1 para Android Extended | P1 | En desarrollo, pendiente de validación en S23 | v1.0.0-rc.1, provisional |
 | UX-013 | UX | Corregir el bloqueo de arrastre de Chart Tools en Android | P1 | Implementado en rama, pendiente de revisión y validación en S23 | v1.0.0, provisional |
-| UX-014 | UX | Mejorar la precisión táctil de la barra inferior de Android Extended | P1 | Implementado en rama, pendiente de revisión y validación en S23 | v1.0.0, provisional |
+| UX-014 | UX | Mejorar la precisión táctil de la barra inferior de Android Extended | P1 | Integrado en main y validado en Galaxy S23 | v1.0.0, provisional |
 | UX-009 | UX | Estación de escucha / hidrófonos con rumbos acústicos y registros de contacto | P1 | Idea técnica; requiere prototipo y revisión UX | Por decidir |
 | AUD-001 | AUD | Música ambiental naval: referencia BSO *La caza del Octubre Rojo* | P2 | Idea / revisar derechos y arquitectura de audio | Por decidir |
 | VIS-001 | VIS | Estados de mar 0/1/2 visualmente reconocibles | P1 | Por investigar / prototipo | Por decidir |
@@ -145,7 +145,8 @@
 
 #### UX-014 — Precisión táctil de la barra inferior
 - **Problema:** los recortes de superficie y la obligación de soltar dentro del mismo botón o segmento obligan a repetir toques con el pulgar.
-- **Alcance:** ampliar el área libre alrededor de los botones y mantener al soltar el control elegido al apoyar, dentro de un radio de 12 dp. Conservar sprites, posiciones, Crew Log, la barra en escritorio y las rutas del mapa y sus herramientas.
+- **Alcance:** ampliar el área libre alrededor de los botones y mantener al soltar el control elegido al apoyar, dentro de un radio de 12 dp. En Chart, compartir la franja sobre mapa libre con los botones, cediendo el arrastre y el pellizco al mapa. Conservar sprites, posiciones, Crew Log, la barra en escritorio y las rutas del mapa y sus herramientas.
+- **Estado:** integrado mediante la [PR #10](https://github.com/pblangar/SilentHeritage/pull/10) y validado por el propietario en Galaxy S23, incluida la ampliación táctil en Chart. Pendiente de publicación.
 - **Aceptación:** probar los bordes y los tres segmentos de compresión, incluida la deriva hacia un vecino, los arrastres, el segundo dedo y la pérdida de foco. Verificar los gestos de estación y la comodidad en ambas orientaciones horizontales del Galaxy S23. [Geometría y checklist](mobile-bottom-bar-touch.md#precisión-táctil-ux-014).
 
 ### Música y ambientación sonora
