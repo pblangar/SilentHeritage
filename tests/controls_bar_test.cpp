@@ -802,10 +802,15 @@ TEST_CASE("mobile bottom bar: Chart strip distinguishes taps, pan and pinch", "[
     CHECK(screen.stations().current() == StationId::kChart);
   }
   SECTION("a drag pans instead of triggering ORDERS") {
+    // The full synthetic chart fits horizontally at 1×, so give the
+    // camera room to pan before measuring its position.
+    chart.view().set_zoom(0x40000);
+    chart.view().set_center((screen.mission().world().chart.width - 1) * 0x8000, chart.view().center_y());
     const auto centre = chart.view().center_x();
     finger(SDL_EVENT_FINGER_MOTION, x - 55, y);
     feed();
-    CHECK(chart.view().center_x() != centre);
+    CHECK((gui.mouse().buttons() & ui::kButtonLeft) != 0);
+    CHECK(chart.view().center_x() > centre);
     mouse(SDL_EVENT_MOUSE_BUTTON_UP, x - 55, y);
     finger(SDL_EVENT_FINGER_UP, x - 55, y);
     feed();
