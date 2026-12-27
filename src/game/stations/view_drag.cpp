@@ -28,6 +28,12 @@ double view_tenths_per_pixel(Fixed16 zoom) {
 
 double view_drag_acceleration(double px_per_s) { return std::clamp(std::abs(px_per_s) / kFlingSpeed, 1.0, 4.0); }
 
+bool ViewDrag::accepts_press(int x, int y) const {
+  const auto hit = [&](const ui::Rect& r) { return inside(r, x, y); };
+  return (!hooks_.enabled || hooks_.enabled()) && std::any_of(regions_.begin(), regions_.end(), hit) &&
+         !std::any_of(holes_.begin(), holes_.end(), hit);
+}
+
 bool ViewDrag::event(const ui::Event& event, std::uint32_t tick) {
   if (event.is_key()) {
     // A key trains the view itself.
@@ -37,9 +43,7 @@ bool ViewDrag::event(const ui::Event& event, std::uint32_t tick) {
   const std::uint16_t flags = event.flags;
   if ((flags & ui::kEventLeftDown) != 0) {
     rate_ = 0;
-    const auto hit = [&](const ui::Rect& r) { return inside(r, event.x, event.y); };
-    if ((hooks_.enabled && !hooks_.enabled()) || !std::any_of(regions_.begin(), regions_.end(), hit) ||
-        std::any_of(holes_.begin(), holes_.end(), hit)) {
+    if (!accepts_press(event.x, event.y)) {
       return false;
     }
     drag_.press(event.x, event.y, tick);

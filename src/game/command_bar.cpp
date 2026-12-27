@@ -10,6 +10,7 @@
 #include "game/crew_log_view.h"
 #include "game/extended_config.h"
 #include "game/options_controls.h"
+#include "game/stations/chart.h"
 #include "game/mission.h"
 #include "gfx/sprite.h"
 #include "gfx/text.h"
@@ -332,7 +333,7 @@ class ControlBar::SpriteButton : public ui::Control {
   SpriteButton(ControlBar& bar, int x0, int y0, int x1, int y1, BarButton button, Extras extras = {})
       : bar_(bar), x0_(x0), y0_(y0), x1_(x1), y1_(y1), button_(std::move(button)), extras_(std::move(extras)) {}
 
-  bool covers(int x) const { return x >= x0_ && x < x0_ + kButtonWidth; }
+  int touch_distance(int x) const { return std::abs(x - std::clamp(x, x0_, x0_ + kButtonWidth - 1)); }
   int touch_part(int x) const { return static_cast<int>(extras_.split ? split_part(x - x0_) : Part::kMiddle); }
 
   bool handle(ui::Dialog& dialog, ui::Msg msg, int, const ui::Event& event) override {
@@ -671,36 +672,55 @@ std::optional<ControlBar::MobileTap> ControlBar::mobile_tap(int x, int y) {
 
   const bool above = y < kBarY;
   const int top = std::clamp(kBarY + kBarHeight - touch->height, 0, kBarY);
-  if (y >= kBarY + kBarHeight || y < top) {
+  const int bar_x = x - dialog_->x();
+  if (y >= kScreenHeight || y < top || bar_x < touch->safe_left || bar_x >= dialog_->width() - touch->safe_right ||
+      (!above && env_.ui.features.crew_log && bar_x <= message_right_)) {
     return std::nullopt;
   }
-  if (above && x >= 0 && x < env_.gui.screen().width() &&
-      (current == StationId::kChart || (station && station->shows_world()))) {
-    return std::nullopt;  // The chart and outside views take drags in their pictures.
+  if (above && station && station->view_drag_at(x, y)) {
+    return std::nullopt;
+  }
+  int chart_map = -1;
+  if (above && current == StationId::kChart) {
+    const auto* chart = dynamic_cast<const ChartStation*>(station);
+    chart_map = chart ? chart->bar_touch_map_hotspot(x, y) : -1;
+    if (chart_map < 0) {
+      return std::nullopt;
+    }
   }
 
   const auto& hotspots = env_.gui.hotspots();
   for (int i = 0; i < static_cast<int>(hotspots.size()); ++i) {
     const auto& h = hotspots[i];
-    if (h.owner != dialog_.get() && h.enabled() && x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1) {
+    if (i != chart_map && h.owner != dialog_.get() && h.enabled() && x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1) {
       return std::nullopt;
     }
   }
-  const int bar_x = x - dialog_->x();
+  // Keep the one-pixel gaps unassigned when two sprites are equally near.
+  int nearest = touch->padding + 1;
+  std::optional<std::size_t> slot;
   for (std::size_t i = 0; i < buttons_.size(); ++i) {
-    const SpriteButton* button = buttons_[i];
-    if (!button->covers(bar_x) || button->is_disabled(0)) {
-      continue;
-    }
-    const int hotspot = hotspots.find(button, 0, true);
-    if (hotspot >= 0) {
-      const auto id = (build_id_ << 16) | (i * 3 + button->touch_part(bar_x));
-      return MobileTap{.target = {id, touch->slop},
-                       .event = {.flags = ui::kEventKey, .key = ui::kKeyActivate, .x = x, .y = y,
-                                 .hotspot = hotspot, .dialog = dialog_.get(), .bar_target = id}};
+    const int distance = buttons_[i]->touch_distance(bar_x);
+    if (distance < nearest) {
+      nearest = distance;
+      slot = i;
+    } else if (distance == nearest) {
+      slot.reset();
     }
   }
-  return std::nullopt;
+  if (!slot) {
+    return std::nullopt;
+  }
+
+  const SpriteButton* button = buttons_[*slot];
+  const int hotspot = hotspots.find(button, 0, true);
+  if (hotspot < 0 || button->is_disabled(0)) {
+    return std::nullopt;
+  }
+  const auto id = (build_id_ << 16) | (*slot * 3 + button->touch_part(bar_x));
+  return MobileTap{.target = {id, touch->slop, chart_map >= 0},
+                   .event = {.flags = ui::kEventKey, .key = ui::kKeyActivate, .x = x, .y = y,
+                             .hotspot = hotspot, .dialog = dialog_.get(), .bar_target = id}};
 }
 
 void ControlBar::event(const ui::Event& event) {

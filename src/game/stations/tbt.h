@@ -62,6 +62,7 @@ class TbtStation final : public Station {
   }
   bool outdoors() const override { return true; }
   bool shows_world() const override { return true; }
+  bool view_drag_at(int x, int y) const override { return drag_ && drag_->accepts_press(x, y); }
 
   // Switches the lower panel (`tbt_set_mode`, 0x78253), once the current
   // event, process or update call returns.

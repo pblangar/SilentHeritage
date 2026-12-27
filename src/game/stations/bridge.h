@@ -75,6 +75,7 @@ class BridgeStation final : public Station {
   bool expensive() const override { return true; }
   bool outdoors() const override { return true; }
   bool shows_world() const override { return true; }
+  bool view_drag_at(int x, int y) const override { return drag_ && drag_->accepts_press(x, y); }
   bool capturing() const override {
     return (drag_ && drag_->dragging()) || (nav_panel_ && nav_panel_->capturing());
   }

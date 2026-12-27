@@ -86,7 +86,7 @@ class BarTouchPress {
 
   using Finger = std::pair<SDL_TouchID, SDL_FingerID>;
 
-  void begin(BarTouchTarget target, int x, int y) {
+  void begin(BarTouchTarget target, float x, float y) {
     target_ = target;
     x_ = x;
     y_ = y;
@@ -102,14 +102,16 @@ class BarTouchPress {
     }
   }
 
-  void move(int x, int y) {
-    if (std::abs(x - x_) > target_->slop || std::abs(y - y_) > target_->slop) {
+  void move(float x, float y) {
+    const float dx = x - x_;
+    const float dy = y - y_;
+    if (dx * dx + dy * dy > target_->slop * target_->slop) {
       cancel();
     }
   }
 
-  std::optional<BarTouchTarget> lift(Finger finger, bool cancelled, int x, int y,
-                                     std::optional<BarTouchTarget> end) {
+  std::optional<BarTouchTarget> lift(Finger finger, bool cancelled, float x, float y,
+                                     std::optional<BarTouchTarget> original) {
     const auto found = std::find(fingers_.begin(), fingers_.end(), finger);
     if (found == fingers_.end()) {
       return std::nullopt;
@@ -117,7 +119,7 @@ class BarTouchPress {
     if (active()) {
       move(x, y);
     }
-    const auto tap = active() && !cancelled && !cancelled_ && fingers_.size() == 1 && end && end->id == target_->id
+    const auto tap = active() && !cancelled && !cancelled_ && fingers_.size() == 1 && original && matches(*original)
                          ? target_
                          : std::nullopt;
     fingers_.erase(found);
@@ -127,14 +129,18 @@ class BarTouchPress {
     return tap;
   }
 
+  bool over_chart() const { return target_ && target_->over_chart; }
+  bool cancelled() const { return cancelled_; }
+  bool matches(BarTouchTarget target) const { return target_->id == target.id && over_chart() == target.over_chart; }
+  void yield_to_chart() { target_.reset(); }
   void cancel() { cancelled_ = true; }
-  int x() const { return x_; }
-  int y() const { return y_; }
+  int x() const { return static_cast<int>(std::floor(x_)); }
+  int y() const { return static_cast<int>(std::floor(y_)); }
 
  private:
   std::optional<BarTouchTarget> target_;
-  int x_ = 0;
-  int y_ = 0;
+  float x_ = 0;
+  float y_ = 0;
   bool cancelled_ = false;
   std::vector<Finger> fingers_;
 };
@@ -323,22 +329,38 @@ struct Display::Impl {
           }
           return false;
         }
+        // Let the chart see real fingers while the emulated mouse press
+        // is undecided. A second finger can then pinch without a map click.
+        const bool over_chart = bar_press.over_chart();
         SDL_Event r = e;
         SDL_ConvertEventToRenderCoordinates(renderer, &r);
-        const int x = static_cast<int>(std::floor(r.tfinger.x)) - frame_x();
-        const int y = static_cast<int>(std::floor(r.tfinger.y));
+        const float x = r.tfinger.x - frame_x();
+        const float y = r.tfinger.y;
         if (e.type == SDL_EVENT_FINGER_DOWN) {
           bar_press.finger_down(finger);
         } else if (e.type == SDL_EVENT_FINGER_MOTION) {
+          const bool may_pan = over_chart && !bar_press.cancelled();
           bar_press.move(x, y);
+          if (may_pan && bar_press.cancelled()) {
+            const auto original = bar_target(bar_press.x(), bar_press.y());
+            if (original && bar_press.matches(*original)) {
+              pending.push_back({.type = EventType::kMouseDown, .x = bar_press.x(), .y = bar_press.y(),
+                                 .button = MouseButton::kLeft, .from_touch = true});
+              pending.push_back({.type = EventType::kMouseMove, .x = static_cast<int>(std::floor(x)),
+                                 .y = static_cast<int>(std::floor(y)), .from_touch = true});
+              bar_press.yield_to_chart();
+            }
+          }
         } else {
-          const auto end = bar_target ? bar_target(x, y) : std::nullopt;
-          if (const auto tap = bar_press.lift(finger, e.type == SDL_EVENT_FINGER_CANCELED, x, y, end)) {
+          // Validate the captured target against the current station and
+          // layout, without picking a different control under the lift.
+          const auto original = bar_target(bar_press.x(), bar_press.y());
+          if (const auto tap = bar_press.lift(finger, e.type == SDL_EVENT_FINGER_CANCELED, x, y, original)) {
             pending.push_back({.type = EventType::kBarTap, .x = bar_press.x(), .y = bar_press.y(),
                                .bar_target = tap->id});
           }
         }
-        return true;
+        return !over_chart;
       }
       case SDL_EVENT_WILL_ENTER_BACKGROUND:
       case SDL_EVENT_WINDOW_FOCUS_LOST:
@@ -853,7 +875,10 @@ std::optional<InputEvent> Display::poll() {
         const int x = static_cast<int>(std::floor(r.button.x)) - impl_->frame_x();
         const int y = static_cast<int>(std::floor(r.button.y));
         if (const auto target = impl_->bar_target(x, y)) {
-          impl_->bar_press.begin(*target, x, y);
+          impl_->bar_press.begin(*target, r.button.x - impl_->frame_x(), r.button.y);
+          if (target->over_chart) {
+            impl_->touch_press.down(true, false);  // Keep the real finger stream for the map.
+          }
           continue;
         }
       }

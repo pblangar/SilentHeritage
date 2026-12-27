@@ -66,6 +66,7 @@ class ViewDrag {
   void set_regions(std::vector<ui::Rect> regions) { regions_ = std::move(regions); }
   // The areas within them whose presses never drag (their controls).
   void set_holes(std::vector<ui::Rect> holes) { holes_ = std::move(holes); }
+  bool accepts_press(int x, int y) const;
   // Takes `event` at GUI tick `tick`; returns whether it belongs to a drag
   // (then the station's dialog must not see it). A press is never taken.
   bool event(const ui::Event& event, std::uint32_t tick);

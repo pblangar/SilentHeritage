@@ -69,6 +69,9 @@ class Station {
   // (a view drag, a dial's pending value), so the command bar must not see
   // them (its Escape and right button).
   virtual bool capturing() const { return false; }
+  // View gestures not represented by dialog hotspots get first use of
+  // their press area before Android expands the lower command buttons.
+  virtual bool view_drag_at(int, int) const { return false; }
   // Lays out its screen at any width (`Features::wide_screen`; not in the
   // original): it is opened on a screen as wide as the window's, the
   // others on the 640-wide screen.

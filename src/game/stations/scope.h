@@ -38,6 +38,7 @@ class ScopeStation final : public Station {
   void close() override;
   bool expensive() const override { return true; }
   bool shows_world() const override { return true; }
+  bool view_drag_at(int x, int y) const override { return drag_ && drag_->accepts_press(x, y); }
   bool capturing() const override {
     return (drag_ && drag_->dragging()) || (panel_ && panel_->capturing()) || (tdc_ && tdc_->capturing());
   }
