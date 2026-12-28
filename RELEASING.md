@@ -130,8 +130,9 @@ Android Extended workflow for its single APK build.
 
 The first stable Mobile version is planned as `1.0.0`. Use the intended target
 for experimental builds, initially `1.0.0`, then for example `1.1.0`.
-Set the repository Actions variable `ANDROID_DEV_TARGET` to change the default
-when the target moves. An explicit `dev_target` can override it for one dispatch.
+Set `ANDROID_DEV_TARGET` under **Settings → Secrets and variables → Actions
+→ Variables** when the target moves. An explicit `dev_target` can override it
+for one dispatch.
 
 | Channel | Example versionName | Tag |
 | --- | --- | --- |
@@ -332,11 +333,9 @@ candidates and stable builds from `main` share the persistent signing key.
    in both lighting modes, and save/load and resume on the Galaxy S23. For
    the v1.0.0 candidates, also exercise Bottom Bar Touch V1 and its
    interaction with those controls.
-3. **Tag the baseline or a candidate.** Once authorized, the current touch
-   baseline uses `v0.9.0` and the same signed draft workflow for internal
-   validation. For an RC, create an annotated
+3. **Tag a candidate.** After explicit authorization, create an annotated
    `vMAJOR.MINOR.PATCH-rc.N` tag on the current reviewed `main` commit and
-   push it. Dispatch the workflow from `main` with that exact tag. The
+   push it. The first stable Mobile tag is planned as `v1.0.0`. Dispatch the workflow from `main` with that exact tag. The
    workflow checks that the tag resolves to the same commit as the run.
 
        git tag -a v1.0.0-rc.1 REVIEWED_MAIN_SHA -m "Silent Heritage Mobile v1.0.0-rc.1"
