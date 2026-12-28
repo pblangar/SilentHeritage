@@ -241,8 +241,8 @@ jobs:
           "$tools/aapt2" dump badging "$apk" > badging.txt
           python3 android/mobile_release.py verify "$apk" badging.txt "$VERSION" "$VERSION_CODE"
           "$tools/zipalign" -c -P 16 4 "$apk"
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/deployments?environment=mobile-version-ledger&task=mobile-android-version&per_page=100" | jq 'add // []' > deployments.json
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq 'add // []' > releases.json
+          gh api --paginate "repos/$GITHUB_REPOSITORY/deployments?environment=mobile-version-ledger&task=mobile-android-version&per_page=100" | jq -s 'add // []' > deployments.json
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -s 'add // []' > releases.json
           if [[ -n "$TAG" ]] && jq -e --arg tag "$TAG" 'any(.[]; .tag_name == $tag)' releases.json >/dev/null; then
             echo "::error::A draft or release already exists for this tag"
             exit 1
@@ -312,7 +312,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" == "$GITHUB_SHA" ]]
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" > existing-releases.json
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -s 'add // []' > existing-releases.json
           if jq -e --arg tag "$TAG" '.[] | select(.tag_name == $tag)' existing-releases.json > /dev/null; then
             echo "::error::This tag already has a GitHub Release. Existing drafts and releases are immutable here."
             exit 1

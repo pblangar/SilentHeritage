@@ -32,8 +32,8 @@ jobs:
           GH_TOKEN: ${{ secrets.ANDROID_SETUP_TOKEN }}
         run: |
           [[ "$GITHUB_RUN_ATTEMPT" == 1 ]]
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/environments/mobile-release/secrets?per_page=100" |
-            jq -e 'all(.[].secrets[]; .name != "ANDROID_KEYSTORE_BASE64")' >/dev/null
+          gh api --paginate "repos/$GITHUB_REPOSITORY/environments/mobile-release/secrets?per_page=100" |
+            jq -es 'length > 0 and all(.[].secrets[]; .name != "ANDROID_KEYSTORE_BASE64")' >/dev/null
 
       - name: Generate and verify an encrypted PKCS12 backup
         env:
