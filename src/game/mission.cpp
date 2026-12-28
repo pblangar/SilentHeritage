@@ -334,6 +334,9 @@ void Mission::place_player(std::int32_t start_bearing) {
   }
   const PlayerSubRecord& record = *scenario_.player_sub;
   const ScenarioHeader& h = scenario_.header;
+  // The initial daily sky was calculated before the sensor listener was
+  // attached. Publish it now without rescheduling fog or drawing randomness.
+  sky_light_.on_sky_changed();
   SensorEnvironment& sensors = sim_->sensors().environment();
   WatcomRandom& random = sim_->random();
   const std::int32_t saved_fog = sensors.fog_pct;

@@ -75,6 +75,7 @@
 | SIM-005 | SIM | Coordinación acotada de escoltas, convoyes y aviones | P2 | Exploratorio / investigar comunicaciones | Por decidir |
 | SIM-007 | SIM | Auditoría histórica de doctrina naval japonesa y estadounidense frente al comportamiento actual | P1 | Por investigar | Por decidir |
 | SIM-006 | SIM | Variación de comportamiento enemigo por calidad, equipo y periodo | P2 | Investigación histórica y técnica | Por decidir |
+| SIM-008 | SIM | Adquisición inicial de contacto en encuentros nocturnos | P1 | Corrección en rama, pendiente de validación en Galaxy S23 | Por decidir |
 | AND-001 | AND | Guardado, carga y reanudación robustos en Android | P1 | Idea / auditoría | Por decidir |
 | AND-002 | AND | Legibilidad y compatibilidad con pantallas/resoluciones | P2 | Idea | Por decidir |
 | AND-003 | AND | Rendimiento, consumo y gestión de interrupciones | P2 | Idea | Por decidir |
@@ -361,6 +362,11 @@
 - **Primer caso:** pérdida de contacto acústico: última marcación, antigüedad, incertidumbre, decisiones de búsqueda, reataque o retorno al convoy. Verificar primero si la simplificación existe.
 - **Restricciones:** no introducir LLM en tiempo real ni mejorar dificultad mediante omnisciencia; no cambiar física o sensores salvo iniciativa aparte. Prototipos Extended y regresión frente a IA original.
 - **Prioridad/estado/release:** P1 · Investigación histórica/técnica · Sin asignar.
+
+#### SIM-008 — Adquisición inicial de contacto en encuentros nocturnos
+- **Causa reproducida:** la colocación leía el 100 % de luz inicial del entorno de sensores aunque el cielo ya había calculado la iluminación nocturna. Con la semilla 4321, el convoy quedó fuera del alcance efectivo y la misión terminó al superar el minuto sin contacto.
+- **Corrección:** sincronizar la iluminación ya calculada justo antes de colocar el submarino. Conservar las tiradas de niebla, el cálculo de alcance y el temporizador.
+- **Aceptación:** adquirir contacto en un Convoy Encounter nocturno de diciembre de 1941 sin radar. Contrastar día, radar, niebla, cielo cubierto y Warship Encounter con la misma semilla. Confirmar que perder contacto durante la misión sigue provocando el final y validar la APK en Galaxy S23.
 
 **Regla de desarrollo IA:** no incorporar ML/LLM como controlador operativo; empezar por instrumentar trazas de estados, registrar semilla y escenarios de referencia, hacer una modificación acotada por vez y comparar dificultad, coherencia, rendimiento, guardado/carga y regresión en Classic. Cualquier nueva regla, Extended-only y controlada por configuración, evitando introducir nuevos campos en `ROSTER<n>.SAV` sin plan de compatibilidad.
 
