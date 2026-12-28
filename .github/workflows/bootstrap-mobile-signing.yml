@@ -1,0 +1,65 @@
+name: Bootstrap Mobile Android signing
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-key-bootstrap
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  bootstrap:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'pblangar/SilentHeritage' && github.ref == 'refs/heads/main'
+    environment: mobile-key-setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: android/create_signing_key.sh
+          sparse-checkout-cone-mode: false
+      - name: Check that the signing environment has no key
+        env:
+          GH_TOKEN: ${{ secrets.ANDROID_SETUP_TOKEN }}
+        run: |
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          gh api --paginate "repos/$GITHUB_REPOSITORY/environments/mobile-release/secrets?per_page=100" |
+            jq -es 'length > 0 and all(.[].secrets[]; .name != "ANDROID_KEYSTORE_BASE64")' >/dev/null
+
+      - name: Generate and verify an encrypted PKCS12 backup
+        env:
+          ANDROID_RECOVERY_PASSWORD: ${{ secrets.ANDROID_RECOVERY_PASSWORD }}
+        run: |
+          umask 077
+          mkdir "$RUNNER_TEMP/encrypted-backup"
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          cert=$(bash android/create_signing_key.sh "$RUNNER_TEMP/encrypted-backup")
+          printf 'Android certificate SHA-256: `%s`\n' "$cert" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-signing-encrypted-backup
+          path: ${{ runner.temp }}/encrypted-backup/silent-heritage-mobile.p12
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Provision the signing environment secret
+        env:
+          GH_TOKEN: ${{ secrets.ANDROID_SETUP_TOKEN }}
+        run: |
+          base64 -w0 "$RUNNER_TEMP/encrypted-backup/silent-heritage-mobile.p12" |
+            gh secret set ANDROID_KEYSTORE_BASE64 --env mobile-release --repo "$GITHUB_REPOSITORY"
+
+      - name: Remove the runner copy
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/encrypted-backup/silent-heritage-mobile.p12"

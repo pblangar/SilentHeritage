@@ -1,6 +1,7 @@
 """Version and package checks for the Mobile Extended workflow."""
 
 import argparse
+import json
 import re
 import sys
 import zipfile
@@ -18,15 +19,45 @@ REQUIRED = {
 }
 
 
-def version_metadata(tag, run_number):
+def version_metadata(tag, run_number, target="1.0.0", installable=False):
     if not 1 <= run_number < 2_100_000_000:
         raise ValueError("Invalid workflow run number for Android")
     if not tag:
-        return f"0.0.0-dev.{run_number}", 1, "dev"
+        match = TAG.fullmatch(f"v{target}")
+        if not match or match[2]:
+            raise ValueError("Expected a dev target MAJOR.MINOR.PATCH")
+        return f"{target}-dev.{run_number}", run_number + 1 if installable else 1, "dev"
     match = TAG.fullmatch(tag)
     if not match:
         raise ValueError("Expected vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-rc.N (N >= 1)")
     return tag[1:], run_number + 1, "rc" if match[2] else "stable"
+
+
+def check_code(code, deployments, releases):
+    highest = 1  # Legacy debug builds are outside the persistent sequence.
+    for deployment in deployments:
+        if deployment["task"] != "mobile-android-version":
+            raise ValueError("Unexpected deployment in Android version history")
+        payload = deployment["payload"]
+        if isinstance(payload, str):
+            payload = json.loads(payload)
+        previous = payload.get("versionCode") if isinstance(payload, dict) else None
+        if type(previous) is not int or not 1 < previous <= 2_100_000_000:
+            raise ValueError("Invalid Android version reservation")
+        highest = max(highest, previous)
+    for release in releases:
+        markers = re.findall(r"^<!-- mobile-version-code: ([0-9]+) -->$", release["body"] or "", re.M)
+        for marker in markers:
+            highest = max(highest, int(marker))
+    if not highest < code <= 2_100_000_000:
+        raise ValueError(f"Android versionCode must exceed the recorded floor ({highest})")
+
+
+def verify_certificate(report, expected):
+    fingerprint = expected.replace(":", "").lower()
+    signers = re.findall(r"^Signer #[0-9]+ certificate SHA-256 digest: ([0-9a-fA-F]+)$", report, re.M)
+    if not re.fullmatch(r"[a-f0-9]{64}", fingerprint) or [s.lower() for s in signers] != [fingerprint]:
+        raise ValueError("Expected exactly one signer with the configured SHA-256 certificate")
 
 
 def release_notes(changelog, tag):
@@ -79,6 +110,15 @@ def main():
     metadata = sub.add_parser("metadata")
     metadata.add_argument("tag")
     metadata.add_argument("run_number", type=int)
+    metadata.add_argument("--target", default="1.0.0")
+    metadata.add_argument("--installable", action="store_true")
+    code_check = sub.add_parser("check-code")
+    code_check.add_argument("code", type=int)
+    code_check.add_argument("deployments", type=Path)
+    code_check.add_argument("releases", type=Path)
+    cert = sub.add_parser("cert")
+    cert.add_argument("report", type=Path)
+    cert.add_argument("fingerprint")
     notes = sub.add_parser("notes")
     notes.add_argument("tag")
     notes.add_argument("changelog", type=Path)
@@ -90,8 +130,12 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "metadata":
-            version, code, channel = version_metadata(args.tag, args.run_number)
+            version, code, channel = version_metadata(args.tag, args.run_number, args.target, args.installable)
             print(f"version={version}\ncode={code}\nchannel={channel}")
+        elif args.command == "check-code":
+            check_code(args.code, json.loads(args.deployments.read_text()), json.loads(args.releases.read_text()))
+        elif args.command == "cert":
+            verify_certificate(args.report.read_text(), args.fingerprint)
         elif args.command == "notes":
             print(release_notes(args.changelog.read_text(encoding="utf-8"), args.tag))
         else:
