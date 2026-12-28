@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <map>
 #include <set>
@@ -15,10 +16,12 @@
 #include "assets/dat_tables.h"
 #include "assets/world.h"
 #include "core/error.h"
+#include "core/fixed_math.h"
 #include "core/random.h"
 #include "game/mission.h"
 #include "game/scengen.h"
 #include "game_data.h"
+#include "sim/sky.h"
 #include "sim/terrain.h"
 
 namespace sh {
@@ -486,6 +489,94 @@ TEST_CASE("A generated scenario builds a mission", "[scengen]") {
     setup.air_edges = g.zone.zone.air_start_edges;
     const std::unique_ptr<Mission> mission = Mission::create(install, f.tables, std::move(s), setup);
     CHECK(mission->ships().size() + static_cast<std::size_t>(mission->skipped_ships()) == ships);
+  }
+}
+
+TEST_CASE("Generated encounters acquire initial contact in their actual visibility", "[scengen][sim-008]") {
+  const Install install = test::synthetic_install();
+  const GameTables tables = GameTables::load(install);
+  struct Encounter {
+    MissionType type;
+    StartTimeSetting time;
+    int fog;
+    Weather weather;
+    bool radar;
+  };
+  using T = StartTimeSetting;
+  using W = Weather;
+  const Encounter cases[] = {
+      {MissionType::kConvoy, T::kNight, 0, W::kClear, false},
+      {MissionType::kConvoy, T::kDay, 0, W::kClear, false},
+      {MissionType::kConvoy, T::kNight, 0, W::kClear, true},
+      {MissionType::kConvoy, T::kNight, 1, W::kClear, false},
+      {MissionType::kConvoy, T::kNight, 0, W::kOvercast, false},
+      {MissionType::kWarship, T::kNight, 0, W::kClear, false},
+  };
+  for (const auto& [type, time, fog, weather, radar] : cases) {
+    GeneratorParams p = params_for(11, 11);  // December 1941.
+    p.time = static_cast<int>(time);
+    p.fog = fog;
+    p.weather = static_cast<int>(weather);
+    const auto subs = sub_classes_in_service(tables, p.month, p.year);
+    REQUIRE_FALSE(subs.empty());
+    p.sub_class = subs.back()->index_name;
+    WatcomRandom random(4321);
+    const auto draws = MissionStartDraws::draw(random);
+    auto generated = generate_single_mission(install, tables, type, p, 0, random);
+    if (radar) {
+      // Keep the same date and convoy to isolate the presence of SJ.
+      generated.scenario.header.equipment |= static_cast<std::uint32_t>(Equipment::kSjaRadar);
+    }
+    MissionSetup setup;
+    setup.random = random;
+    auto mission = Mission::create(install, tables, std::move(generated), draws, setup);
+    auto& sim = mission->sim();
+    const auto& env = sim.sensors().environment();
+    const auto start = mission->player().position();
+    const auto ships = mission->ships();
+    REQUIRE_FALSE(ships.empty());
+    const auto placement_seed = sim.random().state();
+    int nearest = 1000000;
+    int range = 0;
+    bool seen = false;
+    const auto lookout = player_lookout_state(mission->player(), mission->player_crew());
+    for (const auto* ship : ships) {
+      const auto pos = ship->position();
+      const auto check = player_sighting_check(lookout, env.sighting(sim.conditions()), env.grid,
+                                               pos.x, ship->visual_height(), pos.z, ship->exposure());
+      const int distance = fx::approx_distance(start.x - pos.x, start.z - pos.z) / kUnitsPerYard;
+      if (distance < nearest) {
+        nearest = distance;
+        range = check.range.range_yd;
+      }
+      seen |= check.distance_yd >= 1;
+    }
+    INFO("seed 4321 type=" << static_cast<int>(type) << " time=" << sim.clock().hour() << ":" << sim.clock().minute()
+                          << " weather=" << p.weather << " radar=" << radar << " light=" << env.light_pct
+                          << " fog=" << env.fog_pct << " start=" << start.x << "," << start.z << " nearest=" << nearest
+                          << " visual range=" << range << " post-init RNG=" << placement_seed);
+    if (!radar) {
+      CHECK(seen);
+    }
+    std::optional<int> outcome;
+    for (int second = 0; second < 65 && !outcome; ++second) {
+      sim.simulate(Fixed16::from_int(1));
+      outcome = sim.take_events().game_over;
+    }
+    CHECK_FALSE(outcome);
+
+    if (time == T::kDay) {
+      // Move outside detection after contact. Exercise the report timer
+      // directly so the ships stay at the same distance during the check.
+      REQUIRE(sim.sensors().reports().enemies_near());
+      sim.sensors().reset_quiet_time();
+      mission->place_player_at(start.x - 40000 * kUnitsPerYard, start.z, Angle10(0));
+      auto ctx = sim.context();
+      sim.sensors().update_player_reports(ctx, mission->player(), Fixed16::from_int(60));
+      CHECK_FALSE(sim.take_events().game_over);
+      sim.sensors().update_player_reports(ctx, mission->player(), Fixed16::from_int(1));
+      CHECK(sim.take_events().game_over == static_cast<int>(GameOverReason::kContactBroken));
+    }
   }
 }
 
