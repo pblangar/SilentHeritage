@@ -1,23 +1,36 @@
 # Changelog
 
-## Mobile [Unreleased]
+## Mobile [1.0.0]
 
-- Improved Android Extended bottom bar tap targeting (UX-014). Use more of
-  the space around buttons while preserving station gestures. Confirm the
-  button or time-compression segment selected at touch-down even if the
-  thumb drifts slightly before lifting. In Chart, short taps above the bar
-  activate the corresponding button while drags and pinches go to the map.
-  Integrated in PR #10 and validated on the Galaxy S23, including Chart.
+First stable Silent Heritage Mobile release for Android Extended.
 
-- Fixed a Chart Tools drag lock on Android Extended (UX-013). A fresh CLICK
-  press on the title bar starts the drag, and release or interruption ends it.
-  Internal toolbox controls use the relative cursor and CLICK. The global CONN
-  shortcut and the PLOT COURSE exit still accept direct taps.
+- Added a relative precision cursor and an invisible CLICK zone for plotting,
+  with two-finger pan and zoom. Chart Tools use the relative cursor and CLICK.
+  A fresh press on the title bar starts dragging and release or interruption
+  ends it. The CONN shortcut and PLOT COURSE exit still accept direct taps
+  (UX-001 to UX-004, UX-013).
+- Drag horizontally on the engine telegraph to preview and select one of its
+  original orders, then release to confirm. The speedometer shows actual speed.
+  The preview arrow also works in the red-lit GAUGES panel (UX-005).
+- Inset the clock and buttons on the original bottom bar. Larger touch
+  targets retain the button or time-compression segment selected at touch-down.
+  In Chart, short taps just above a button activate it, and drags and pinches
+  pass to the map (UX-012, UX-014).
+- Fixed initial contact acquisition in generated night encounters. Placement
+  uses the calculated mission lighting. Detection formulas and the contact
+  loss timer are unchanged (SIM-008).
+- Added persistent signing and a shared Android version-code sequence for
+  approved experimental, candidate and stable APKs. An in-place update
+  to `1.0.0-dev.45` preserved saves on the Galaxy S23 (AND-004).
 
-- Bottom Bar Touch V1 (UX-012), pending integration and Galaxy S23 validation.
-  Android Extended positions the original clock and buttons within side
-  margins, and extends individual button tap targets where they fit above the
-  bar. The plotter and station controls keep priority in their input areas.
+The Android 7.0+ Extended APK contains the engine, SDL and the project
+launcher icon. Supply a legally obtained copy of Silent Hunter 1.31
+(Commander's Edition). On first launch select the installed game folder
+containing `SH.EXE` and `DATA`, the Commander's Edition CD files, or the
+folder containing its ISO. Original game files are supplied separately.
+
+To update in place, keep application ID `com.conningtower.silentheritage.extended`
+and install an APK with the same signing certificate and a higher version code.
 
 ## Mobile [0.9.0]
 
