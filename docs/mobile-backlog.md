@@ -79,6 +79,7 @@
 | AND-001 | AND | Guardado, carga y reanudación robustos en Android | P1 | Idea / auditoría | Por decidir |
 | AND-002 | AND | Legibilidad y compatibilidad con pantallas/resoluciones | P2 | Idea | Por decidir |
 | AND-003 | AND | Rendimiento, consumo y gestión de interrupciones | P2 | Idea | Por decidir |
+| AND-004 | AND | Firma persistente y versionado Android para desarrollo y releases | P1 | Implementado en rama, pendiente de revisión y validación en S23 | Infraestructura para v1.0.0 |
 | QA-001 | QA | Matriz de regresión por estaciones, controles y partidas | P1 | Pendiente de formalización | Por decidir |
 | PUB-001 | PUB | Separación legal de motor y recursos originales para posible Google Play | P1 antes de publicar | Pendiente | Sin asignar |
 
@@ -380,6 +381,11 @@
 
 #### AND-003 — Rendimiento y batería
 - Medir consumo y frames en mar, estaciones y compresión temporal; evitar renderizado caro que no sea necesario cuando se está en una estación estática.
+
+#### AND-004 — Firma persistente y versionado Android
+- Reservar una secuencia común de versionCode para APK dev, RC y estables autorizadas.
+- Mantener la CI de PR sin acceso al keystore. Firmar desde main protegido, con aprobación del propietario y verificación del certificado.
+- Verificar la recuperación de la copia cifrada y las actualizaciones A → B → estable en el S23 según [RELEASING.md](../RELEASING.md#android-signing-and-migration).
 
 #### QA-001 — Regresión y aceptación
 - Checklist mínima por release: Chart Tools, Plot Course, multitouch, ratón, controles de navegación, puente, periscopio, guardado/carga, carrera y Classic.
