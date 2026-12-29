@@ -1,6 +1,6 @@
 # Silent Heritage Mobile — Backlog de mejoras
 
-> **Documento vivo** · Última revisión: **26 de diciembre de 2026** · Repositorio de trabajo: [pblangar/SilentHeritage](https://github.com/pblangar/SilentHeritage) · Rama estable: `main`.
+> **Documento vivo** · Última revisión: **29 de diciembre de 2026** · Repositorio de trabajo: [pblangar/SilentHeritage](https://github.com/pblangar/SilentHeritage) · Rama estable: `main`.
 >
 > **Propósito:** registrar ideas, problemas, decisiones y criterios de aceptación. **No** es un plan cerrado de releases. Cada mejora se asignará a una versión cuando se conozca su alcance, dependencia y resultado de pruebas.
 
@@ -70,7 +70,7 @@
 | CAR-010 | CAR | Camarote del capitán como espacio narrativo y centro de carrera | P2 | Propuesta conceptual, condicionada a otras funciones | Por decidir |
 | SIM-001 | SIM | Persistencia de consecuencias en el mundo de campaña | P3 | Exploratorio / cambio mayor | Sin asignar |
 | SIM-002 | SIM | Búsqueda antisubmarina de escoltas basada en incertidumbre y datos del contacto | P1 | Investigación / evaluación comparativa | Por decidir |
-| SIM-003 | SIM | Respuestas de mercantes y convoyes más creíbles y variadas | P2 | Investigación | Por decidir |
+| SIM-003 | SIM | Evasión de convoyes: máxima potencia, recuperación de velocidad de crucero y ruta (especialmente Carrera) | P1 | Auditoría parcial de código; diseño y pruebas pendientes | Por decidir |
 | SIM-004 | SIM | Decisiones de ataque con cargas y abandono de persecución | P1 | Investigación / balance | Por decidir |
 | SIM-005 | SIM | Coordinación acotada de escoltas, convoyes y aviones | P2 | Exploratorio / investigar comunicaciones | Por decidir |
 | SIM-007 | SIM | Auditoría histórica de doctrina naval japonesa y estadounidense frente al comportamiento actual | P1 | Por investigar | Por decidir |
@@ -333,11 +333,20 @@
 - **Prueba:** escenarios repetibles con igual semilla y diferentes velocidades/profundidades/baffles; comparar tiempo de reacquisición, trayectorias y tasa de supervivencia con original.
 - **Prioridad/estado/release:** P1 · Investigación, sin cambios implementados · Sin asignar.
 
-#### SIM-003 — Evasión y protección de convoyes
-- **Objetivo:** respuesta táctica variada a avistamientos, torpedos y barcos alcanzados sin ruptura artificial de formaciones o telepatía entre buques.
-- **Auditar:** planes zigzag y breakaway que ya existen, alertas, escoltas que abandonan formación, retorno de escoltas y transferencia de mando del convoy.
-- **Pruebas:** escolta presente/ausente, ataque frontal/lateral, convoy nocturno y múltiples blancos; sin encallamientos ni loops de navegación.
-- **Prioridad/estado/release:** P2 · Investigación · Sin asignar.
+#### SIM-003 — Evasión y protección de convoyes (prioridad Carrera)
+- **Problema observado (29-12-2026):** tras impactar un torpedo y fallar otro en Convoy Encounter, el convoy invirtió aproximadamente su rumbo, algunos mercantes pequeños se dispersaron en direcciones distintas y los supervivientes escaparon a unos 15 kt; el escenario terminó por pérdida de contacto. La evasión inmediata se considera plausible, pero mantener indefinidamente máxima potencia después de desaparecer la amenaza no representa bien la recuperación de una navegación comercial.
+- **Decisión de producto:** conservar Convoy Encounter como partida táctica rápida y su finalización por pérdida de contacto; **no** abrir por defecto una persecución ilimitada ni garantizar un segundo ataque. En Carrera, priorizar que el convoy, una vez pasada la emergencia, reduzca velocidad y retome una ruta operativa, con opción táctica realista de nueva interceptación. Preferir una mejora común de IA antes que bifurcar reglas por modo, tras verificar sus efectos.
+- **Auditoría de código confirmada (rama `main`, 29-12-2026):**
+  - `src/sim/ai_ship.cpp::ai_ship_think` (aprox. L548–604): ante nueva alerta, líder o mercante independiente ordena `max_power` y rumbo de escape respecto al contacto, con ángulo aleatorio; la expiración de `alert.timer` no restaura explícitamente su potencia inicial. Volver a `ai_ship_navigate_orders` cambia navegación/rumbo pero no garantiza recuperación de velocidad. **No equivale a afirmar que jamás desacelere:** daños y otros eventos pueden alterarla.
+  - El código contempla `breakaway` de algunos miembros con presupuesto y probabilidad, lo que explica la dispersión observada; los miembros que siguen en formación copian velocidad y orientación del líder (`ship_update_motion`). `src/sim/ship_combat.cpp` limita potencia por daños.
+  - El bloque de huida revisado coincide con `conning-tower/SilentHeritage`: comportamiento heredado, no introducido por la adaptación Android.
+  - `src/game/scengen.cpp` genera Convoy Encounter seleccionando una ruta activa de zona, perturbando sus waypoints y escogiendo aleatoriamente un tramo y sentido. **No es una trayectoria puramente aleatoria**, pero no se ha verificado un puerto de destino explícito. Un 25 % de encuentros selecciona convoy rápido, con mercantes de velocidad máxima al menos 15 kt; la velocidad inicial se fija por el más lento.
+  - `src/sim/sensors.cpp`: en encuentros configurados con `end_on_lost_contact`, 60 s de juego sin contacto pueden provocar `Contact with enemy broken`; no se evalúa una posible interceptación futura. Carrera no usa esa misma regla de fin de misión.
+- **SIM-003A — Primer incremento propuesto (P1; sin implementar):** modelar velocidad de navegación/crucero separada de potencia de emergencia, con recuperación progresiva una vez terminada la amenaza, y retorno a ruta apropiada. La duración de alerta deberá depender de la situación, no de un temporizador inventado que garantice al jugador recuperar contacto. Conservar evasión, zigzag, escoltas y dispersión existentes. Considerar que un líder no puede arrastrar físicamente a toda la formación por encima de las capacidades de sus miembros.
+- **SIM-003B — Fase posterior (por investigar):** reunir mercantes dispersos de manera plausible, gestión de rezagados y escoltas, rutas alternativas y puntos de reunión; no introducir de inicio sistema nuevo de puertos ni campaña estratégica.
+- **Auditoría pendiente antes de implementar:** revisar `src/game/patrol_contacts.cpp` y persistencia/representación de contactos estratégicos de Carrera (materialización/desmaterialización, velocidad y waypoints), fuentes de la alerta y lógica de restauración, límites por clase de `SHIPS.DAT`, guardados y efectos en Classic. Validar históricamente respuestas japonesas en el Pacífico y distinguir hechos documentados de parámetros de diseño. No se han ejecutado pruebas de simulación para medir duración real a máxima potencia.
+- **Pruebas y aceptación:** escenario determinista sin y con impacto, líder y miembros, mercantes dispersos, daños, escoltas, sucesivos avisos y fin de alerta; registrar velocidad ordenada/real y rumbo a lo largo del tiempo; comprobar recuperación sin teletransporte, oscilaciones ni reagrupamientos irreales. Comparar Carrera/Encounter, Classic/Extended, partidas guardadas, CI y S23. No empeorar la adquisición nocturna de SIM-008.
+- **Prioridad/estado/release:** P1 · Auditoría técnica parcial; diseño y pruebas pendientes; **ningún cambio de código** · Sin asignar.
 
 #### SIM-004 — Ataques antisubmarinos y abandono
 - **Objetivo:** que lanzamiento de cargas, reataque, profundidades estimadas y desistimiento respondan al estado del contacto y las capacidades del escolta; evitar ataques mecánicos o precisión omnisciente.
@@ -425,6 +434,7 @@
 | 2026-12-18 | Menú lateral de navegación UX-010 inspirado en SH II/III: muesca izquierda en estaciones, completamente inactiva durante uso de herramientas del plóter; no incluir en siguiente paquete V0.1a.3. UX-011 evalúa posteriormente retirar controles flotantes redundantes. |
 | 2026-12-18 | Auditar doctrina histórica (SIM-007) y simplificación de incertidumbre tras pérdida de contacto antes de modificar IA; evaluar plausibilidad, no solo agresividad. |
 | 2026-12-18 | Carrera: estudiar misiones más variadas y órdenes dinámicas (CAR-011), inteligencia incompleta, decisiones de riesgo y evaluación más allá de tonelaje, sin convertir cada patrulla en cadena de eventos. |
+| 2026-12-29 | SIM-003 (antes P2, ahora P1): conservar la huida/dispersión inicial; investigar y corregir recuperación de velocidad de crucero y ruta tras la emergencia, especialmente en Carrera. Mantener Convoy Encounter como experiencia rápida y su fin por pérdida de contacto; no garantizar nuevas interceptaciones. Auditoría de código parcial, sin implementación ni release asignada. |
 
 | 2026-12-21 | Descartar UX-010 y cerrar la PR #5 sin integrar. Mejorar la barra inferior original (UX-012) para conservar la inmersión. Mantener la rama como referencia. |
 
