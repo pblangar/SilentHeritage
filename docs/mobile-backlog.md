@@ -1,6 +1,6 @@
 # Silent Heritage Mobile — Backlog de mejoras
 
-> **Documento vivo** · Última revisión: **29 de diciembre de 2026** · Repositorio de trabajo: [pblangar/SilentHeritage](https://github.com/pblangar/SilentHeritage) · Rama estable: `main`.
+> **Documento vivo** · Última revisión: **30 de diciembre de 2026** · Repositorio de trabajo: [pblangar/SilentHeritage](https://github.com/pblangar/SilentHeritage) · Rama estable: `main`.
 >
 > **Propósito:** registrar ideas, problemas, decisiones y criterios de aceptación. **No** es un plan cerrado de releases. Cada mejora se asignará a una versión cuando se conozca su alcance, dependencia y resultado de pruebas.
 
@@ -68,11 +68,11 @@
 | CAR-009 | CAR | Contexto de guerra del Pacífico que evoluciona con el calendario | P2 | Idea | Por decidir |
 | CAR-011 | CAR | Órdenes dinámicas, misiones secundarias y decisiones de patrulla | P1 | Idea / auditoría de campaña pendiente | Por decidir |
 | CAR-010 | CAR | Camarote del capitán como espacio narrativo y centro de carrera | P2 | Propuesta conceptual, condicionada a otras funciones | Por decidir |
-| SIM-001 | SIM | Persistencia de consecuencias en el mundo de campaña | P3 | Exploratorio / cambio mayor | Sin asignar |
+| SIM-001 | SIM | Tráfico marítimo persistente en Carrera: conservar convoyes, rutas, barcos y consecuencias entre encuentros | P1 | Investigación arquitectónica; diseño por fases, sin implementar | Por decidir |
 | SIM-002 | SIM | Búsqueda antisubmarina de escoltas basada en incertidumbre y datos del contacto | P1 | Investigación / evaluación comparativa | Por decidir |
 | SIM-003 | SIM | Evasión de convoyes: máxima potencia, recuperación de velocidad de crucero y ruta (especialmente Carrera) | P1 | Auditoría parcial de código; diseño y pruebas pendientes | Por decidir |
 | SIM-004 | SIM | Decisiones de ataque con cargas y abandono de persecución | P1 | Investigación / balance | Por decidir |
-| SIM-005 | SIM | Coordinación acotada de escoltas, convoyes y aviones | P2 | Exploratorio / investigar comunicaciones | Por decidir |
+| SIM-005 | SIM | Alerta operacional: avisos, respuesta naval/aérea y vigilancia estratégica de rutas | P1 | Auditoría parcial: alerta por ruta existente; refuerzos dirigidos pendientes | Por decidir |
 | SIM-007 | SIM | Auditoría histórica de doctrina naval japonesa y estadounidense frente al comportamiento actual | P1 | Por investigar | Por decidir |
 | SIM-006 | SIM | Variación de comportamiento enemigo por calidad, equipo y periodo | P2 | Investigación histórica y técnica | Por decidir |
 | SIM-008 | SIM | Adquisición inicial de contacto en encuentros nocturnos | P1 | Corrección en rama, pendiente de validación en Galaxy S23 | Por decidir |
@@ -318,10 +318,16 @@
 - **Código a revisar:** `src/game/stations/cabin.cpp`, `src/game/stations/conn.cpp` y navegación/guardado de carrera; recursos originales obligatorios como referencia y derechos independientes.
 - **Prioridad/estado/release:** P2 · Propuesta conceptual dependiente de CAR-001/003/005/006 · Sin asignar.
 
-### SIM-001 — Persistencia real del mundo de guerra [EXPLORATORIO]
-- Posible consecuencia a largo plazo de convoyes interceptados, bases, actividad enemiga y resultados de patrulla.
-- Exige estudiar generación de encuentros, IA y guardado de campaña; **no** asumir que cabe como extensión menor de UI.
-- Posponer hasta validar War Diary, challenges y progresión de puerto.
+### SIM-001 — Tráfico marítimo persistente en Carrera (investigación prioritaria)
+- **Visión:** reemplazar la desaparición de los convoyes tras un contacto táctico por tráfico marítimo con identidad y continuidad propias, que avance aunque el jugador esté lejos; permitir detectar, atacar, perder, rastrear y volver a interceptar al **mismo** convoy sin eventos inventados para facilitar el juego.
+- **Diagnóstico confirmado en `main` (30-12-2026):** `src/game/patrol_contacts.cpp` ya maneja `ContactGroup` con posiciones, rutas/waypoints, velocidades, fechas, generación estadística, materialización de barcos y avance estratégico. `ContactGroups::dematerialize` marca los grupos `kRoute` como `finished` y la actualización posterior los elimina; **no conserva ese convoy al abandonar la simulación táctica**. La velocidad estratégica de convoy se genera como 9–11 kt normal o 14–16 kt rápido; es distinta de las órdenes de motor tácticas. El juego **sí simula tráfico estratégico temporal**, por lo que no se debe describir como ausencia absoluta de tráfico.
+- **SIM-001A (P1; primera entrega por evaluar):** mantener una identidad de grupo persistente al salir de la simulación táctica y continuar actualizando posición, rumbo, waypoints, velocidad y fecha. Al volver a aproximarse, reconstruir el **mismo** grupo con número de buques, clases, daños y hundimientos preservados, sin duplicar, resucitar ni regenerar arbitrariamente buques; respetar límites físicos y pérdidas de contacto. Comprobar qué datos del estado táctico deben persistirse (incluyendo escoltas, carga, combustible y daños cuando realmente existan en el motor).
+- **SIM-001B (P1 de estudio; no incluir automáticamente en A):** tráfico operacional continuo entre origen, destino y corredores históricos plausibles según fecha y región, con salidas, llegadas, tamaños, velocidades, escoltas y frecuencias coherentes; simulación estratégica ligera lejos del jugador, física/IA tácticas existentes cuando se aproxima. No simular físicamente todos los mercantes del Pacífico al mismo tiempo, ni asumir inventarios portuarios históricos completos.
+- **SIM-001C (P2 exploratorio):** consecuencias logísticas de las pérdidas (rutas, abastecimiento, reacción del mando, inteligencia y reportes históricos). Separar de persistencia básica; evitar economía global ficticia u operaciones históricas deterministas presentadas como hechos.
+- **Requisitos transversales:** entidades y eventos con estado determinista/reproducible, límites de población y coste CPU en compresión temporal, transiciones sin teletransporte, contactos no conocidos ocultos al jugador, interacción con alertas SIM-005 y evasión SIM-003, compatibilidad/versión de guardados, política de migración de partidas antiguas y comparación con Classic. Preferir cambio opcional en Extended si la compatibilidad con reglas originales lo requiere.
+- **Auditar antes de diseñar:** `src/game/patrol_contacts.cpp/.h`, serialización de Carrera, `ContactSpawner`, `ScenarioGenerator`, límites de simulación, llegada/retirada de grupos y cambios de zonas. Dimensionar esfuerzo e identificar si el alcance A admite una implementación reversible.
+- **Aceptación mínima A:** atacar grupo, perder contacto táctico, permitir su desmaterialización, navegar y redetectar al mismo grupo con posición coherente, composición y daños persistidos; probar llegada a fin de ruta, muerte de líder, hundimiento total, guardar/cargar, múltiples convoyes y compresión temporal sin degradación significativa.
+- **Prioridad/estado/release:** P1 · Investigación arquitectónica, sin implementación ni fecha de release. No depende de completar antes War Diary o progresión de puerto.
 
 ### Inteligencia enemiga — investigación y mejoras incrementales
 
@@ -354,11 +360,16 @@
 - **Pruebas:** ataques con contacto firme, perdido o falso; limitación de munición, cambios de profundidad y distractores. Registrar y comparar métricas con base `main`.
 - **Prioridad/estado/release:** P1 · Investigación y balance · Sin asignar.
 
-#### SIM-005 — Coordinación realista de fuerzas enemigas
-- **Objetivo:** evaluar la transmisión plausible de alertas entre escoltas/convoyes y posible intervención aérea, respetando conocimiento local, radio, condiciones y distancias.
-- **Auditar:** `broadcast_contact`, `contact_group`, alertas y `aircraft.cpp`; distinguir mecanismos actuales de comportamientos no existentes.
-- **Riesgos:** coordinación excesiva vuelve al enemigo omnisciente y cambia muy fuertemente la dificultad.
-- **Prioridad/estado/release:** P2 · Exploratorio · Sin asignar.
+#### SIM-005 — Avisos operacionales y respuesta naval/aérea a ataques en rutas
+- **Objetivo:** después de avistamientos/ataques correctamente comunicados, permitir que el enemigo adapte la protección de una ruta y, cuando haya recursos y datos suficientes, ordene una búsqueda naval o aérea **en torno a la última posición conocida**, sin conocimiento omnisciente del submarino. Prioridad de producto: Carrera; preservar Convoy Encounter como misión rápida.
+- **Capacidades existentes confirmadas (30-12-2026):** `src/game/patrol_contacts.cpp` marca `ContactGroup.engaged` cuando un buque registra contacto con el jugador; una vez por grupo incrementa `RouteState.alert`. El nivel disminuye en una unidad por día; al llegar a tres, los nuevos grupos generados en esa ruta pasan a `kPatrol` y cambia su intervalo de generación. **Esto es reacción estadística del corredor**, no despacho de una unidad concreta a una posición de ataque. `g.aircraft` depende de cobertura aérea de zona y se incorpora al grupo generado; `src/sim/air_sorties.cpp` permite reactivación de aeronaves asignadas, pero no se ha identificado una orden de respuesta a una alarma estratégica. `broadcast_contact` existe para información táctica entre unidades, no prueba por sí mismo coordinación operacional de bases.
+- **SIM-005A (P1; auditoría y estabilización):** documentar disparadores de `engaged` (avistamiento vs. impacto, explosión o mensaje), radio disponible, contador por ruta, duración de alertas, efecto real sobre frecuencia/tipo de patrullas, condiciones de dificultad y año; verificar en pruebas que el jugador no recibe información oculta. Mantener el comportamiento estratégico existente mientras se audita su plausibilidad.
+- **SIM-005B (P1 de diseño; implementación posterior a una base de persistencia):** evento de informe enemigo con hora, posición estimada, incertidumbre, fuente, amenaza y fiabilidad; transmisión condicionada por capacidad de radio, supervivencia de emisor, alcance/infraestructura y retraso realista. Una base o mando operacional puede asignar unidades **existentes y disponibles** (cazasubmarinos, escoltas/kaibōkan o destructores cuando proceda; aviones cuando haya aeródromo, combustible, meteorología, luz y autonomía), con tiempo de alistamiento, tránsito y búsqueda. Informes envejecidos incrementan incertidumbre: nunca dirigir refuerzos a posición exacta actual sin detección nueva.
+- **SIM-005C (P2 posterior):** órdenes más amplias de escolta, desvíos de ruta, reasignación sostenida de patrullas e impacto en el tráfico persistente SIM-001. No modelar automáticamente cada reacción como un contraataque; el mando puede no disponer de efectivos o decidir no intervenir.
+- **Doctrina y realismo:** parametrizar según 1941–1945, ubicación, capacidades reales de unidades japonesas, recursos y entrenamiento; no igualar 'mayor vigilancia' a 'mayor precisión'. Un ataque sin mensaje recibido no debe activar por sí solo respuesta operacional informada, aunque otros medios puedan detectar actividad independientemente.
+- **Pruebas/aceptación:** ataque sin detección, avistamiento sin ataque, impacto comunicado, transmisor hundido, radio fallida, base fuera de alcance, medio ocupado, noche/niebla, respuesta retardada y pérdida/recuperación del contacto. Verificar que no aparecen refuerzos instantáneos, que navegan/vuelan el trayecto, buscan en zona incierta y abandonan por autonomía/órdenes; comparar semillas y medir dificultad, CPU, Classic, Extended y guardados.
+- **Dependencias:** integrar con SIM-001 (identidad, ubicación y disponibilidad persistentes), SIM-002 (búsqueda por datum), SIM-003 (convoy que escapa/reagrupa) y SIM-007 (evidencia documental histórica). No alterar sensores o spawn de unidades sin fase específica.
+- **Prioridad/estado/release:** P1 · Auditoría parcial de sistema de alerta actual y diseño pendiente de refuerzos; sin implementación ni release.
 
 #### SIM-006 — Doctrina, calidad y periodo
 - **Objetivo:** diversidad perceptible y plausible por unidad, entrenamiento, equipamiento y calendario de guerra, sin atributos arbitrarios ni homogeneización.
@@ -410,8 +421,9 @@
 2. **Bottom Bar Touch V1** (UX-012) sustituye a Navigation Panel V1 (UX-010) como siguiente hito. UX-011 queda en pausa.
 3. **Prototipo visual comparativo del mar**: VIS-001 + investigar VIS-003; luego VIS-002/VIS-004 si aportan valor.
 4. **Progresión de carrera de bajo riesgo**: CAR-001 (historial) → CAR-002/CAR-003 (desafíos y colección) → CAR-005 (alto mando).
-5. **Progresión profunda**: CAR-006/CAR-007 (tripulación), CAR-008/CAR-009 (operaciones/guerra), evaluar SIM-001 más adelante.
-6. **Periscopio**: VIS-005 se puede estudiar en paralelo con la línea visual, con pruebas geométricas específicas.
+5. **Tráfico de Carrera y respuesta naval** (investigación prioritaria, independiente del calendario de versiones): SIM-001A persistencia básica → SIM-003A recuperación de ruta/velocidad (puede estudiarse en paralelo) → SIM-005A auditoría de alertas → SIM-005B respuesta operacional cuando existan datos y medios persistentes. Ampliar SIM-001B/C y SIM-005C por fases, no de golpe.
+6. **Progresión profunda**: CAR-006/CAR-007 (tripulación), CAR-008/CAR-009 (operaciones/guerra), sin bloquear SIM-001.
+7. **Periscopio**: VIS-005 se puede estudiar en paralelo con la línea visual, con pruebas geométricas específicas.
 
 ## 5. Registro de decisiones
 
@@ -435,6 +447,8 @@
 | 2026-12-18 | Auditar doctrina histórica (SIM-007) y simplificación de incertidumbre tras pérdida de contacto antes de modificar IA; evaluar plausibilidad, no solo agresividad. |
 | 2026-12-18 | Carrera: estudiar misiones más variadas y órdenes dinámicas (CAR-011), inteligencia incompleta, decisiones de riesgo y evaluación más allá de tonelaje, sin convertir cada patrulla en cadena de eventos. |
 | 2026-12-29 | SIM-003 (antes P2, ahora P1): conservar la huida/dispersión inicial; investigar y corregir recuperación de velocidad de crucero y ruta tras la emergencia, especialmente en Carrera. Mantener Convoy Encounter como experiencia rápida y su fin por pérdida de contacto; no garantizar nuevas interceptaciones. Auditoría de código parcial, sin implementación ni release asignada. |
+| 2026-12-30 | SIM-001 pasa de P3 a P1 de investigación: tráfico real persistente en Carrera y posibilidad de reencontrar al mismo convoy tras perder contacto, con estado/destino/ruta conservados. Implementación progresiva A (identidad y estado) → B (orígenes, destinos y tráfico) → C (consecuencias logísticas); no simular toda la flota del Pacífico en física completa. |
+| 2026-12-30 | SIM-005 pasa de P2 a P1 de investigación: mantener alertas existentes de ruta y estudiar avisos operacionales con informes de posición/tiempo/incertidumbre; respuestas opcionales con buques y aviones realmente disponibles y tránsito real, nunca refuerzos instantáneos omniscientes. Requiere auditoría histórica de la ASW japonesa y soporte estratégico persistente. |
 
 | 2026-12-21 | Descartar UX-010 y cerrar la PR #5 sin integrar. Mejorar la barra inferior original (UX-012) para conservar la inmersión. Mantener la rama como referencia. |
 
