@@ -484,3 +484,78 @@
 - Tras cada sesión: añadir ideas y decisiones; no cambiar `Estado` a «Integrado» sin confirmar commit en `main`.
 - Al abrir una rama o tarea Codex: vincular IDs de backlog, commit y pruebas. Al cerrar: actualizar criterios, estado y lecciones aprendidas.
 - Asignar IDs a releases **solo al planificarlas**, no al capturar ideas.
+
+## 9. Conversión a producto independiente (post-1.0)
+
+**Actualización estratégica (31-12-2026):** [Visión de producto](product-vision.md) y [roadmap](../ROADMAP.md#post-10-independent-mobile-product-proposed-programme). Alcance posterior a la estable: no modifica los estados, prioridades ni asignaciones anteriores, ni el plan de release de la [PR #14](https://github.com/pblangar/SilentHeritage/pull/14). La sección 4 conserva el orden de exploración anterior para el legado; para el producto autónomo manda la secuencia siguiente. Los nuevos IDs amplían las categorías existentes, sin duplicar PUB-001.
+
+### Vista general complementaria
+
+| ID | Área | Mejora / resultado esperado | Prio. | Estado | Release |
+|---|---|---|---|---|---|
+| PUB-001 | PUB | Derechos y separación legal (requisito transversal existente; criterios ampliados aquí) | P1 antes de publicar | Pendiente | Sin asignar |
+| PUB-002 | PUB | Inventario de dependencias originales, EXE y procedencia | P1 | Por investigar | Sin asignar |
+| PUB-003 | PUB | Límite motor/contenido y PoC autónoma en Android | P1 | Por investigar | Sin asignar |
+| PUB-004 | PUB | Identidad, nombre e icono diferenciados | P1 | Idea / candidatos | Sin asignar |
+| VIS-012 | VIS | Dirección artística y prototipo de estación interior 2D original | P1 | Por investigar | Sin asignar |
+| VIS-013 | VIS | Pipeline reproducible de sprites y conversión de assets originales | P1 | Por investigar | Sin asignar |
+| PUB-005 | PUB | Corte vertical y conversión incremental del contenido / bucle jugable independiente | P1 | Idea / condicionado a G1-G2 | Sin asignar |
+| PUB-006 | PUB | Validación comercial, edición independiente y puerta de distribución | P1 antes de publicar | Pendiente | Sin asignar |
+
+Las prioridades son orientativas y se aplican tras G0; los bloqueantes efectivos de la release actual siguen primero. No se asigna ninguna tarea a Codex ni se inicia implementación con esta documentación.
+
+### Fichas y criterios de aceptación
+
+#### PUB-001 — Distribución (ampliación de criterios existentes)
+- Mantener sus condiciones actuales. Diferenciar licencias del código, dependencias, recursos originales y material/datos extraídos o reconstruidos. La MIT no sanea derechos ajenos.
+- **Aceptación previa a comercializar:** inventario y procedencia resueltos; avisos/atribuciones y licencias compatibles; revisión especializada de propiedad intelectual, marcas y requisitos de tienda; inspección de la APK limpia. Sin recursos del SH, fixtures derivados, música protegida ni datos de origen incierto incluidos. La compatibilidad legítima con instalación aportada por el jugador pertenece al legado.
+- **Dependencias:** PUB-002/003/006. El derecho a comercializar no se da por confirmado con esta PR.
+
+#### PUB-002 — Inventario de dependencias originales, EXE y procedencia
+- **Alcance:** auditar arranque, loaders, tablas/constantes, EXE, formatos, assets y packaging; rutas iniciales `src/app/main.cpp`, `src/assets/game_exe.cpp`, `src/assets/dat_tables.cpp`, `tests/synthetic/`, `android/build_apk.sh`, `android/mobile_release.py`. Registrar también dependencias de terceros, código y avisos de licencia.
+- **Aceptación:** matriz trazable fichero/familia → consumidor → requisito (arranque, misión u opcional) → origen y licencia → alternativa independiente → impacto/esfuerzo → estado. Distinguir fixtures de test de contenido comercial. Identificar bloqueantes e incertidumbre; no publicar datos extraídos como documentación. 
+- **Salida:** estrategia y prueba acotada para PUB-003, estimación basada en cobertura real. 
+
+#### PUB-003 — Límite motor/contenido y PoC autónoma en Android
+- **Alcance:** estudiar proveedores/modos separados sobre un único motor; comprobar qué mecanismos de `tests/synthetic/` son aprovechables sin incorporar datos derivados. Diseñar nuevas tablas, valores y recursos de prueba de procedencia propia. No reescribir todo ni modificar la edición legado.
+- **Aceptación:** APK de desarrollo instalada de cero sin SH.EXE, ISO, DATA, instalación anterior ni fallback; ejecutar misión mínima original con control/navegación, contacto básico, resultado y guardado/carga. Evidencia CI y S23; inspección de dependencias/recursos; regresión del modo legado. No se considera build comercial. Si no es viable, documentar bloqueantes y alternativas antes de aumentar alcance.
+- **Dependencia:** PUB-002. Se autorizará por separado cualquier cambio de código, identificador Android o packaging.
+
+#### PUB-004 — Identidad diferenciada
+- Candidatos sin decisión final: **Unrestricted** y **Eighty Feet Below**. Investigar referencias a órdenes navales, códigos, lemas y manuales originales, sin apropiarse de material protegido.
+- **Aceptación:** comparación de significado, disponibilidad/colisiones en marcas, tiendas y dominios; propuesta de nombre, icono, logotipo, paleta/tipografía y descripción coherentes con VIS-012. Decisión expresa del propietario y revisión de derechos antes de adoptar. No renombrar repo, app legado ni publicar ahora.
+
+#### VIS-012 — Dirección artística y estación interior original
+- **Alcance:** muestra original, 2D inmersiva, retro-realista, perspectiva de operador e instrumentos legibles. Contrastar render offline, ilustración técnica y estética analógica estilizada; diseñar composición y zonas táctiles propias, capas e iluminación normal/roja. No copiar ni retocar pantallas originales para el producto autónomo.
+- **Aceptación:** propietario aprueba estilo/muestra con GUI diferenciada, legibilidad panorámica y táctil, representación históricamente plausible, funcionamiento de mandos y coste repetible; pruebas S23 en futura iteración. Registrar fuentes independientes y procedencia.
+- **Relación:** VIS-007 sigue aplazada para legado; no es una reapertura. UX-009, VIS-005 y VIS-011 pueden aportar a la nueva dirección sin duplicar tareas.
+
+#### VIS-013 — Pipeline reproducible de producción de recursos
+- **Alcance:** estudiar formatos y render existentes; elegir entre IA de imagen/edición 2D y Blender offline automatizado por scripts; probar primero un mercante multiángulo y conversión/exportación de capas de VIS-012. No adoptar 3D runtime ni exigir que el propietario aprenda Blender.
+- **Aceptación:** muestra original o con permiso comercial comprobado, proporciones/estilo coherentes en las vistas que realmente exige el motor, tamaños, registro, paletas/transparencia/offsets correctos, render verificable en S23; fuentes editables, instrucciones reproducibles, métricas de horas por activo y controles de procedencia. Estimar coste del conjunto antes de escalar. Audio bajo los mismos criterios de originalidad y derechos (AUD-001 solo como referencia de atmósfera, no musical reproducible).
+- **Relación:** PUB-002, PUB-003 y VIS-012; VIS-001/006/008/009/011 se seleccionarán si son útiles en ambos productos.
+
+#### PUB-005 — Corte vertical y conversión incremental
+- **Alcance:** tras evidencia de independencia, convertir por familias y por bucle jugable, no por sustitución masiva de archivos; un submarino, zona acotada, pequeño conjunto de contactos, carta, control interior, periscopio, misión original con principio/fin y persistencia. Extras según necesidad real.
+- **Aceptación:** la misión original se juega de principio a fin en S23 sin archivos propietarios, con interacción retro 2D y contenido trazable; pruebas de detección/control/resultado/guardado, regresión del legado. Estimar coste residual para una patrulla rejugable, onboarding y QA; no exigir toda la campaña histórica.
+- **Dependencias:** PUB-003, VIS-012/013; elegir mejoras compartidas UX-009, SIM-001/002/003/005, VIS-005, AND-001/002/003, QA-001 según impacto y esfuerzo. No dar por implementadas ni hacerlas todas bloqueantes. CAR-006/007 y gran persistencia pueden pasar a fases posteriores.
+
+#### PUB-006 — Validación comercial y preparación de la edición independiente
+- **Alcance:** una vez demostrada la muestra, validar interés del nicho, alcance mínimo y modelo premium offline como hipótesis; decidir si continuar, acotar o parar. Establecer separación de package ID, saves, firma/versionado y canal sin alterar el legado; verificar requisitos vigentes de tienda antes de publicar. Android primero, iOS condicionado.
+- **Aceptación:** decisión explícita basada en feedback, costes, tiempo y riesgo, no estimaciones de ventas como hechos. Si se autoriza distribución, pack de derechos/procedencia completo (PUB-001), QA y firmas, instalación limpia, disponibilidad de marca y aprobación de publicación. La futura serie de versiones no invadirá los tags `v*` del Mobile actual; no se cambia aún RELEASING.md.
+
+### Orden de trabajo y clasificación
+
+1. **G0:** cerrar 1.0; ningún ID nuevo es requisito de esa release.
+2. **G1:** PUB-002 → PUB-003, reducir riesgo crítico de dependencia y estimar conversión. PUB-001 transversal.
+3. **G2:** PUB-004 y VIS-012/013, muestras pequeñas que pueden solaparse con G1, sin abrir varios trabajos de implementación simultáneos.
+4. **G3/G4:** PUB-005, contenido y mejoras comunes seleccionadas; después PUB-006 para validar mercado/coste. G5 solo si se resuelven derechos y QA.
+
+Etiquetar futuros trabajos, en la propia ficha o PR, **legado** (compatibilidad y mantenimiento de SH), **compartido** (p. ej. UX-009, SIM-001/003/005, AND-001, QA-001; revisar alcance de cada uno) o **independiente** (PUB-002 a PUB-006, VIS-012/013). No duplicar IDs ni repriorizar en bloque. VIS-007 se mantiene aplazado, UX-010 descartado y UX-011 en pausa. Priorizar reutilización de mejoras de simulación, controles y persistencia frente a retoques de assets propietarios de poco retorno. No crear GitHub Issues espejo.
+
+### Decisiones de producto registradas (31-12-2026)
+
+- Cerrar estable personal primero, después conversión progresiva mientras se añaden mejoras reutilizables; no esperar a retocar todo el legado para empezar a independizarlo.
+- Mantener inicialmente repo/motor común y dos identidades de producto; el nombre final, icono, paquete, repositorio futuro y convención standalone están pendientes. Candidatos: Unrestricted y Eighty Feet Below.
+- Simulación naval seria para móvil, tácticamente profunda; 2D retro-realista con foco en interior/estaciones, sin cámara externa omnisciente y sin 3D runtime. Gráficos originales, automatización offline y aprobación de prototipos antes de escalar.
+- Un proyecto viable a tiempo parcial (2–3 h/semana), sin plazos o previsiones de ingresos vinculantes. ChatGPT/GitHub para especificar/revisar, Codex para ejecución acotada, Actions para tests/build y propietario para aceptación/autorización. La prueba técnica, la evidencia de producción artística y la autorización comercial son puertas distintas.
