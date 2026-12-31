@@ -5,8 +5,8 @@ The roadmap is provisional. Milestones depend on Android testing and approval.
 | Milestone | Scope and acceptance |
 | --- | --- |
 | v0.9.0 | Android Extended baseline with the touch improvements already validated on the Galaxy S23. This is the reference for the next round of tests. |
-| v1.0.0-rc.1 and later RCs | Bottom Bar Touch V1 is the final feature milestone before 1.0. Validate the original command bar ergonomics, plotter and telegraph gestures, and save and update behavior on the Galaxy S23. |
-| v1.0.0 | First stable Mobile release after acceptance of a Bottom Bar Touch V1 candidate and validation of the signed upgrade on the Galaxy S23. |
+| v1.0.0-rc.1 and later RCs | The touch milestones are accepted, including bottom bar precision, and an in-place update to the persistently signed dev build preserved saves on Galaxy S23. The signed RC on the final approved commit still needs authorization and acceptance. |
+| v1.0.0 | First stable Mobile release. Functional scope accepted. Publication awaits RC acceptance, validation of the stable upgrade on the Galaxy S23 and separate approval. |
 | v1.1.0 and later | New visual and functional improvements. Select scope from the backlog based on testing and distribution rights. |
 
 Patch releases address defects within a milestone. The

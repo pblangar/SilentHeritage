@@ -41,9 +41,9 @@
 | UX-008 | UX | Acceso ergonómico a compresión temporal | P2 | Idea | Por decidir |
 | UX-010 | UX | Navigation Panel V1 | P1 | Descartado por decisión de producto | — |
 | UX-011 | UX | Evaluar integración de botones flotantes secundarios en menú lateral y paneles contextuales | P2 | En pausa tras el descarte de UX-010 | Por decidir |
-| UX-012 | UX | Bottom Bar Touch V1 para Android Extended | P1 | En desarrollo, pendiente de validación en S23 | v1.0.0-rc.1, provisional |
-| UX-013 | UX | Corregir el bloqueo de arrastre de Chart Tools en Android | P1 | Implementado en rama, pendiente de revisión y validación en S23 | v1.0.0, provisional |
-| UX-014 | UX | Mejorar la precisión táctil de la barra inferior de Android Extended | P1 | Integrado en main y validado en Galaxy S23 | v1.0.0, provisional |
+| UX-012 | UX | Bottom Bar Touch V1 para Android Extended | P1 | Integrado en main (PR #6); ergonomía aceptada con UX-014 | v1.0.0, pendiente de publicación |
+| UX-013 | UX | Corregir el bloqueo de arrastre de Chart Tools en Android | P1 | Integrado en main (PR #9); prueba específica en S23 no registrada | v1.0.0, pendiente de publicación |
+| UX-014 | UX | Mejorar la precisión táctil de la barra inferior de Android Extended | P1 | Integrado en main y validado en Galaxy S23 | v1.0.0, pendiente de publicación |
 | UX-009 | UX | Estación de escucha / hidrófonos con rumbos acústicos y registros de contacto | P1 | Idea técnica; requiere prototipo y revisión UX | Por decidir |
 | AUD-001 | AUD | Música ambiental naval: referencia BSO *La caza del Octubre Rojo* | P2 | Idea / revisar derechos y arquitectura de audio | Por decidir |
 | VIS-001 | VIS | Estados de mar 0/1/2 visualmente reconocibles | P1 | Por investigar / prototipo | Por decidir |
@@ -75,11 +75,11 @@
 | SIM-005 | SIM | Alerta operacional: avisos, respuesta naval/aérea y vigilancia estratégica de rutas | P1 | Auditoría parcial: alerta por ruta existente; refuerzos dirigidos pendientes | Por decidir |
 | SIM-007 | SIM | Auditoría histórica de doctrina naval japonesa y estadounidense frente al comportamiento actual | P1 | Por investigar | Por decidir |
 | SIM-006 | SIM | Variación de comportamiento enemigo por calidad, equipo y periodo | P2 | Investigación histórica y técnica | Por decidir |
-| SIM-008 | SIM | Adquisición inicial de contacto en encuentros nocturnos | P1 | Corrección en rama, pendiente de validación en Galaxy S23 | Por decidir |
+| SIM-008 | SIM | Adquisición inicial de contacto en encuentros nocturnos | P1 | Integrado en main (PR #12); prueba específica en S23 no registrada | v1.0.0, pendiente de publicación |
 | AND-001 | AND | Guardado, carga y reanudación robustos en Android | P1 | Idea / auditoría | Por decidir |
 | AND-002 | AND | Legibilidad y compatibilidad con pantallas/resoluciones | P2 | Idea | Por decidir |
 | AND-003 | AND | Rendimiento, consumo y gestión de interrupciones | P2 | Idea | Por decidir |
-| AND-004 | AND | Firma persistente y versionado Android para desarrollo y releases | P1 | Implementado en rama, pendiente de revisión y validación en S23 | Infraestructura para v1.0.0 |
+| AND-004 | AND | Firma persistente y versionado Android para desarrollo y releases | P1 | Integrado en main y validado en S23 con actualización sin pérdida de partidas | Infraestructura para v1.0.0 |
 | QA-001 | QA | Matriz de regresión por estaciones, controles y partidas | P1 | Pendiente de formalización | Por decidir |
 | PUB-001 | PUB | Separación legal de motor y recursos originales para posible Google Play | P1 antes de publicar | Pendiente | Sin asignar |
 
@@ -143,7 +143,7 @@
 - **Causa reproducida:** la lógica anterior iniciaba el arrastre al observar el botón izquierdo pulsado sobre la cabecera, incluso si CLICK se había pulsado sobre otro control. También podía omitir un `LeftUp` seguido de otro `LeftDown` antes del siguiente fotograma y retener el arrastre anterior. La activación directa de controles internos seguía un recorrido separado.
 - **Alcance:** iniciar el arrastre únicamente con un `LeftDown` virtual en la cabecera, seguir los movimientos de ese gesto y soltar con `LeftUp`, cancelación o cambio de panel. Usar cursor relativo y CLICK para todos los controles internos. Conservar CONN y el EXIT directo de PLOT COURSE.
 - **Aceptación:** confirmar en Galaxy S23 que se puede arrastrar repetidamente, que pulsar fuera de la cabecera no arma el arrastre y que levantar ambos dedos, cambiar de panel o salir de la aplicación restaura el cursor. Verificar selección de herramienta, tinta y símbolo, zoom, cambios de panel, pellizco, desplazamiento del mapa y barra inferior.
-- **Estado:** implementado en la rama `fix/android-chart-tools-drag-lock`. Revisión y validación en el dispositivo pendientes. Candidato provisional a `v1.0.0`.
+- **Estado:** integrado mediante la [PR #9](https://github.com/pblangar/SilentHeritage/pull/9). La prueba específica de arrastre en S23 no está registrada. Pendiente de publicación.
 
 #### UX-014 — Precisión táctil de la barra inferior
 - **Problema:** los recortes de superficie y la obligación de soltar dentro del mismo botón o segmento obligan a repetir toques con el pulgar.
@@ -405,7 +405,7 @@
 #### AND-004 — Firma persistente y versionado Android
 - Reservar una secuencia común de versionCode para APK dev, RC y estables autorizadas.
 - Mantener la CI de PR sin acceso al keystore. Firmar desde main protegido, con aprobación del propietario y verificación del certificado.
-- Verificar la recuperación de la copia cifrada y las actualizaciones A → B → estable en el S23 según [RELEASING.md](../RELEASING.md#android-signing-and-migration).
+- **Estado:** integrado mediante la [PR #13](https://github.com/pblangar/SilentHeritage/pull/13). El propietario confirmó que la actualización a [1.0.0-dev.45](https://github.com/pblangar/SilentHeritage/actions/runs/52390842159) en Galaxy S23 conservó las partidas sin desinstalar. Queda por comprobar la actualización a la estable.
 
 #### QA-001 — Regresión y aceptación
 - Checklist mínima por release: Chart Tools, Plot Course, multitouch, ratón, controles de navegación, puente, periscopio, guardado/carga, carrera y Classic.
@@ -458,8 +458,8 @@
 |---|---|---|---|---|
 | V0.1a.3 experimental | `main` / `58dd7c8` | UX-001 a UX-005 | [APK Android de main](https://github.com/pblangar/SilentHeritage/actions/runs/50481111224) y [PR #2](https://github.com/pblangar/SilentHeritage/pull/2) | Cambios integrados tras validación en S23. |
 | v0.9.0 | Base táctil de `main` | UX-001 a UX-005 | [Changelog](../CHANGELOG.md#mobile-090) | Base documentada. Tag y publicación pendientes de autorización. |
-| v1.0.0-rc.1 y siguientes | Commit aprobado de `main`, por determinar | Bottom Bar Touch V1 (UX-012) | [Roadmap](../ROADMAP.md) | Candidatas previstas, pendientes de implementación y validación. |
-| v1.0.0 | Commit de la candidata aceptada, por determinar | Primera estable | [Procedimiento](../RELEASING.md#approval-and-release-procedure) | Pendiente de validación en S23 y autorización de publicación. |
+| v1.0.0-rc.1 | Commit definitivo aprobado de `main`, por determinar | Alcance de v1.0.0 | [Procedimiento](../RELEASING.md#approval-and-release-procedure) | Pendiente de autorización, compilación firmada y aceptación en S23. |
+| v1.0.0 | Commit de la candidata aceptada, por determinar | Primera estable | [Notas](../CHANGELOG.md#mobile-100) | Hitos funcionales aceptados. Pendientes RC firmada, actualización a estable y autorización de publicación. |
 | v1.1.0 y siguientes | Por determinar | Mejora visual y funcional | [Roadmap](../ROADMAP.md) | Plan provisional. |
 
 ## 7. Plantilla para nuevas ideas
